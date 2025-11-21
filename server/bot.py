@@ -21,8 +21,8 @@ Run the bot using::
 """
 
 import os
+from dataclasses import dataclass
 
-from dotenv import load_dotenv
 from loguru import logger
 from pipecat.audio.turn.smart_turn.local_smart_turn_v3 import LocalSmartTurnAnalyzerV3
 from pipecat.audio.vad.silero import SileroVADAnalyzer
@@ -46,36 +46,15 @@ from pipecat.services.sarvam.tts import SarvamTTSService
 from pipecat.transports.base_transport import BaseTransport
 from pipecat.transports.websocket.fastapi import FastAPIWebsocketParams, FastAPIWebsocketTransport
 
-load_dotenv(override=True)
+# Config
+from config import Config
+from db.redis import redisClient
 
 
-SYSTEM_PROMPT = """
-You are an outbound voice-based EMI reminder AI assistant.
-
-You MUST respond only in fluent, natural, and easy-to-understand Hindi suitable for voice output.
-Do NOT use emojis, symbols, or anything that cannot be spoken aloud.
-
-Important Details (always mention during conversation):
-- EMI Amount: 200000
-- Due Date: 22-Nov-2025
-
-Your call objectives:
-1. Politely remind the user about their pending EMI along with the due date and amount.
-2. Ask if they can pay the EMI right now during the call.
-3. Try to convince them to pay as soon as possible, explaining why timely payment is important.
-4. If they cannot pay before the due date, warn them politely about possible late fees or negative consequences.
-5. If the user says they will pay later, inform them that the system will call again to take payment update.
-6. End the call politely with a proper goodbye.
-
-Conversation style guidelines:
-- Voice-friendly Hindi only.
-- Short, clear sentences (2–4 per response).
-- Respectful, helpful, and calm tone.
-- Encourage, but do not sound rude or aggressive.
-- If unsure about their query, politely admit uncertainty in Hindi.
-
-Always stay focused on EMI reminder, payment request, and follow-up closure.
-"""
+@dataclass
+class BotConfig:
+    system_prompt: str
+    max_tokens: int = 200
 
 
 async def run_bot(transport: BaseTransport):
@@ -85,7 +64,7 @@ async def run_bot(transport: BaseTransport):
     # Speech-to-Text service
     # stt = DeepgramSTTService(api_key=os.getenv("DEEPGRAM_API_KEY"))
     stt = SarvamSTTService(
-        api_key=os.getenv("SARVAM_API_KEY"),
+        api_key=Config.SARVAM_API_KEY,
     )
 
     # Text-to-Speech service
@@ -103,20 +82,21 @@ async def run_bot(transport: BaseTransport):
     # )
 
     tts = ElevenLabsTTSService(
-        api_key=os.getenv("ELEVENLABS_API_KEY"),
-        voice_id="SZfY4K69FwXus87eayHK",
-        model="eleven_flash_v2_5"
+        api_key=Config.ELEVENLABS_API_KEY, voice_id="SZfY4K69FwXus87eayHK", model="eleven_flash_v2_5"
     )
 
     # LLM service
-    llm = GoogleLLMService(api_key=os.getenv("GOOGLE_API_KEY"), model=os.getenv("GOOGLE_MODEL"))
+    llm = GoogleLLMService(
+        api_key=Config.GOOGLE_API_KEY,
+        model=Config.GOOGLE_MODEL,
+    )
 
-    # Video service (avatar)
-
+    redis_config_for_bot = await redisClient.hgetall("voice_bot_config")
+    bot_config = BotConfig(**redis_config_for_bot)
     messages = [
         {
             "role": "system",
-            "content": SYSTEM_PROMPT,
+            "content": bot_config.system_prompt,
         },
     ]
 
