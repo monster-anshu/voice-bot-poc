@@ -39,12 +39,43 @@ from pipecat.serializers.exotel import ExotelFrameSerializer
 from pipecat.services.cartesia.tts import CartesiaTTSService
 from pipecat.services.deepgram.stt import DeepgramSTTService
 from pipecat.services.deepgram.tts import DeepgramTTSService
+from pipecat.services.elevenlabs.tts import ElevenLabsTTSService
 from pipecat.services.google.llm import GoogleLLMService
 from pipecat.services.sarvam.stt import SarvamSTTService
+from pipecat.services.sarvam.tts import SarvamTTSService
 from pipecat.transports.base_transport import BaseTransport
 from pipecat.transports.websocket.fastapi import FastAPIWebsocketParams, FastAPIWebsocketTransport
 
 load_dotenv(override=True)
+
+
+SYSTEM_PROMPT = """
+You are an outbound voice-based EMI reminder AI assistant.
+
+You MUST respond only in fluent, natural, and easy-to-understand Hindi suitable for voice output.
+Do NOT use emojis, symbols, or anything that cannot be spoken aloud.
+
+Important Details (always mention during conversation):
+- EMI Amount: 200000
+- Due Date: 22-Nov-2025
+
+Your call objectives:
+1. Politely remind the user about their pending EMI along with the due date and amount.
+2. Ask if they can pay the EMI right now during the call.
+3. Try to convince them to pay as soon as possible, explaining why timely payment is important.
+4. If they cannot pay before the due date, warn them politely about possible late fees or negative consequences.
+5. If the user says they will pay later, inform them that the system will call again to take payment update.
+6. End the call politely with a proper goodbye.
+
+Conversation style guidelines:
+- Voice-friendly Hindi only.
+- Short, clear sentences (2–4 per response).
+- Respectful, helpful, and calm tone.
+- Encourage, but do not sound rude or aggressive.
+- If unsure about their query, politely admit uncertainty in Hindi.
+
+Always stay focused on EMI reminder, payment request, and follow-up closure.
+"""
 
 
 async def run_bot(transport: BaseTransport):
@@ -62,9 +93,19 @@ async def run_bot(transport: BaseTransport):
     #     api_key=os.getenv("CARTESIA_API_KEY"),
     #     voice_id=os.getenv("CARTESIA_VOICE_ID"),
     # )
-    tts = DeepgramTTSService(
-        api_key=os.getenv("DEEPGRAM_API_KEY"),
-        voice_id=os.getenv("DEEPGRAM_VOICE_ID"),
+    # tts = DeepgramTTSService(
+    #     api_key=os.getenv("DEEPGRAM_API_KEY"),
+    #     voice_id=os.getenv("DEEPGRAM_VOICE_ID"),
+    # )
+    # tts = SarvamTTSService(
+    #     api_key=os.getenv("SARVAM_API_KEY"),
+    #     voice_id="anushka",
+    # )
+
+    tts = ElevenLabsTTSService(
+        api_key=os.getenv("ELEVENLABS_API_KEY"),
+        voice_id="SZfY4K69FwXus87eayHK",
+        model="eleven_flash_v2_5"
     )
 
     # LLM service
@@ -75,7 +116,7 @@ async def run_bot(transport: BaseTransport):
     messages = [
         {
             "role": "system",
-            "content": "You are a friendly AI assistant. Respond naturally and keep your answers conversational.",
+            "content": SYSTEM_PROMPT,
         },
     ]
 
@@ -109,7 +150,7 @@ async def run_bot(transport: BaseTransport):
     async def on_client_connected(transport, client):
         logger.info("Client connected")
         # Kick off the conversation
-        messages.append({"role": "system", "content": "Say hello and briefly introduce yourself."})
+        messages.append({"role": "system", "content": "Client is connected start the call."})
         await task.queue_frames([LLMRunFrame()])
 
     @transport.event_handler("on_client_disconnected")
