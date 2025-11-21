@@ -83,7 +83,7 @@ async def run_bot(transport: BaseTransport):
 
     tts = ElevenLabsTTSService(
         api_key=Config.ELEVENLABS_API_KEY,
-        voice_id="1qEiC6qsybMkmnNdVMbK",
+        voice_id="FmBhnvP58BK0vz65OOj7",
         model="eleven_flash_v2_5",
     )
 
