@@ -76,16 +76,16 @@ async def run_bot(transport: BaseTransport):
     #     api_key=os.getenv("DEEPGRAM_API_KEY"),
     #     voice_id=os.getenv("DEEPGRAM_VOICE_ID"),
     # )
-    # tts = SarvamTTSService(
-    #     api_key=os.getenv("SARVAM_API_KEY"),
-    #     voice_id="anushka",
-    # )
-
-    tts = ElevenLabsTTSService(
-        api_key=Config.ELEVENLABS_API_KEY,
-        voice_id="FmBhnvP58BK0vz65OOj7",
-        model="eleven_flash_v2_5",
+    tts = SarvamTTSService(
+        api_key=Config.SARVAM_API_KEY,
+        voice_id="hitesh",
     )
+
+    # tts = ElevenLabsTTSService(
+    #     api_key=Config.ELEVENLABS_API_KEY,
+    #     voice_id="FmBhnvP58BK0vz65OOj7",
+    #     model="eleven_flash_v2_5",
+    # )
 
     # LLM service
     llm = GoogleLLMService(
