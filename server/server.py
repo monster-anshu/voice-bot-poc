@@ -73,7 +73,7 @@ async def websocket_endpoint(websocket: WebSocket):
 async def main():
     tasks = []
     try:
-        config = uvicorn.Config(app, host="0.0.0.0", port=7860)
+        config = uvicorn.Config(app, host="0.0.0.0", port=3000)
         server = uvicorn.Server(config)
         tasks.append(server.serve())
 
