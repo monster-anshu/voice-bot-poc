@@ -49,6 +49,8 @@ class AcefoneFrameSerializer(FrameSerializer):
 
         acefone_sample_rate: int = 8000
         sample_rate: Optional[int] = None
+        stream_sid :Optional[str] = None
+        call_id : Optional[str] = None
 
     def __init__(self, params: Optional[InputParams] = None):
         """Initialize the AcefoneFrameSerializer.
@@ -57,7 +59,8 @@ class AcefoneFrameSerializer(FrameSerializer):
             None
         """
         self._params = params or AcefoneFrameSerializer.InputParams()
-        self._stream_sid = None
+        self._stream_sid = self._params.stream_sid
+        self._call_id = self._params.call_id
         self.outbound_chunk = 1
 
         self._acefone_sample_rate = self._params.acefone_sample_rate
@@ -95,9 +98,8 @@ class AcefoneFrameSerializer(FrameSerializer):
             Serialized data as string or bytes, or None if the frame isn't handled.
         """
         if isinstance(frame, InterruptionFrame):
-            # answer = {"event": "clear", "streamSid": self._stream_sid}
-            # return json.dumps(answer)
-            pass
+            answer = {"event": "clear", "streamSid": self._stream_sid}
+            return json.dumps(answer)
         elif isinstance(frame, AudioRawFrame):
             data = frame.audio
 
@@ -172,7 +174,7 @@ class AcefoneFrameSerializer(FrameSerializer):
                 # Handle case where string doesn't match any enum value
                 logger.info(f"Invalid DTMF digit: {digit}")
                 return None
-        elif message["event"] == "start":
-            self._stream_sid = message["streamSid"]
+        # elif message["event"] == "start":
+        #     self._stream_sid = message["streamSid"]
 
         return None

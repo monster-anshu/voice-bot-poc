@@ -36,19 +36,16 @@ from pipecat.processors.aggregators.llm_response_universal import LLMContextAggr
 from pipecat.runner.types import RunnerArguments, WebSocketRunnerArguments
 from pipecat.runner.utils import parse_telephony_websocket
 from pipecat.serializers.exotel import ExotelFrameSerializer
-from pipecat.services.cartesia.tts import CartesiaTTSService
-from pipecat.services.deepgram.stt import DeepgramSTTService
-from pipecat.services.deepgram.tts import DeepgramTTSService
-from pipecat.services.elevenlabs.tts import ElevenLabsTTSService
-from pipecat.services.google.llm import GoogleLLMService
-from pipecat.services.sarvam.stt import SarvamSTTService
-from pipecat.services.sarvam.tts import SarvamTTSService
 from pipecat.transports.base_transport import BaseTransport
 from pipecat.transports.websocket.fastapi import FastAPIWebsocketParams, FastAPIWebsocketTransport
 
 # Config
-from config import Config
 from db.redis import redisClient
+from factory.langchain import get_agent
+from factory.stt import create_stt_service, sarvam_sst
+from factory.tts import create_tts_service, sarvam_tts
+from factory.types import gemini_llm
+from processor.langchain import LangchainProcessor
 
 
 @dataclass
@@ -61,47 +58,25 @@ async def run_bot(transport: BaseTransport):
     """Main bot logic."""
     logger.info("Starting bot")
 
-    # Speech-to-Text service
-    # stt = DeepgramSTTService(api_key=os.getenv("DEEPGRAM_API_KEY"))
-    stt = SarvamSTTService(
-        api_key=Config.SARVAM_API_KEY,
-    )
-
-    # Text-to-Speech service
-    # tts = CartesiaTTSService(
-    #     api_key=os.getenv("CARTESIA_API_KEY"),
-    #     voice_id=os.getenv("CARTESIA_VOICE_ID"),
-    # )
-    # tts = DeepgramTTSService(
-    #     api_key=os.getenv("DEEPGRAM_API_KEY"),
-    #     voice_id=os.getenv("DEEPGRAM_VOICE_ID"),
-    # )
-    tts = SarvamTTSService(
-        api_key=Config.SARVAM_API_KEY,
-        voice_id="hitesh",
-    )
-
-    # tts = ElevenLabsTTSService(
-    #     api_key=Config.ELEVENLABS_API_KEY,
-    #     voice_id="FmBhnvP58BK0vz65OOj7",
-    #     model="eleven_flash_v2_5",
-    # )
-
-    # LLM service
-    llm = GoogleLLMService(
-        api_key=Config.GOOGLE_API_KEY,
-        model=Config.GOOGLE_MODEL,
-    )
-
     redis_config_for_bot = await redisClient.hgetall("voice_bot_config")
     bot_config = BotConfig(**redis_config_for_bot)
+
+    # Speech-to-Text service
+    stt_service = create_stt_service(config=sarvam_sst)
+
+    # Text-to-Speech service
+    tts_service = create_tts_service(config=sarvam_tts)
+
+    # LLM service
+    agent = get_agent(config=gemini_llm, system_prompt=None)
+    llm = LangchainProcessor(chain=agent, participant_id="TEST")
+
     messages = [
         {
             "role": "system",
             "content": bot_config.system_prompt,
         },
     ]
-
     context = LLMContext(messages)
     context_aggregator = LLMContextAggregatorPair(context)
 
@@ -109,10 +84,10 @@ async def run_bot(transport: BaseTransport):
     pipeline = Pipeline(
         [
             transport.input(),
-            stt,
+            stt_service,
             context_aggregator.user(),
             llm,
-            tts,
+            tts_service,
             transport.output(),
             context_aggregator.assistant(),
         ]
@@ -132,7 +107,7 @@ async def run_bot(transport: BaseTransport):
     async def on_client_connected(transport, client):
         logger.info("Client connected")
         # Kick off the conversation
-        messages.append({"role": "system", "content": "Client is connected start the call."})
+        messages.append({"role": "user", "content": "Please introduce yourself to the user."})
         await task.queue_frames([LLMRunFrame()])
 
     @transport.event_handler("on_client_disconnected")

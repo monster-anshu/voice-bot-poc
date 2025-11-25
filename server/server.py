@@ -17,6 +17,7 @@ from pipecat.audio.vad.silero import SileroVADAnalyzer, VADParams
 from pipecat.transports.websocket.fastapi import FastAPIWebsocketParams, FastAPIWebsocketTransport
 
 from serializers.acefone import AcefoneFrameSerializer
+from serializers.utils import parse_telephony_websocket
 
 # Load environment variables
 load_dotenv(override=True)
@@ -47,8 +48,15 @@ app.add_middleware(
 async def websocket_endpoint(websocket: WebSocket):
     await websocket.accept()
     print("WebSocket connection accepted")
+    transport_type, call_data = await parse_telephony_websocket(websocket)
 
-    serializer = AcefoneFrameSerializer()
+    serializer = AcefoneFrameSerializer(
+        params=AcefoneFrameSerializer.InputParams(
+            call_id=call_data['call_id'],
+            stream_sid=call_data['stream_id'],
+        )
+    )
+    
     # krisp_filter = KrispFilter()
     transport = FastAPIWebsocketTransport(
         websocket=websocket,
