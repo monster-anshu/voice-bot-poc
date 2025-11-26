@@ -15,6 +15,8 @@ from pipecat.audio.dtmf.types import KeypadEntry
 from pipecat.audio.utils import create_stream_resampler, pcm_to_ulaw, ulaw_to_pcm
 from pipecat.frames.frames import (
     AudioRawFrame,
+    CancelFrame,
+    EndFrame,
     Frame,
     InputAudioRawFrame,
     InputDTMFFrame,
@@ -49,8 +51,9 @@ class AcefoneFrameSerializer(FrameSerializer):
 
         acefone_sample_rate: int = 8000
         sample_rate: Optional[int] = None
-        stream_sid :Optional[str] = None
-        call_id : Optional[str] = None
+        stream_sid: Optional[str] = None
+        call_id: Optional[str] = None
+        auto_hang_up: bool = False
 
     def __init__(self, params: Optional[InputParams] = None):
         """Initialize the AcefoneFrameSerializer.
@@ -61,6 +64,7 @@ class AcefoneFrameSerializer(FrameSerializer):
         self._params = params or AcefoneFrameSerializer.InputParams()
         self._stream_sid = self._params.stream_sid
         self._call_id = self._params.call_id
+        self._auto_hang_up = self._params.auto_hang_up
         self.outbound_chunk = 1
 
         self._acefone_sample_rate = self._params.acefone_sample_rate
@@ -97,6 +101,12 @@ class AcefoneFrameSerializer(FrameSerializer):
         Returns:
             Serialized data as string or bytes, or None if the frame isn't handled.
         """
+        if (
+            self._params.auto_hang_up
+            and isinstance(frame, (EndFrame, CancelFrame))
+        ):
+            answer = await self._hang_up_call()
+            return json.dumps(answer)
         if isinstance(frame, InterruptionFrame):
             answer = {"event": "clear", "streamSid": self._stream_sid}
             return json.dumps(answer)
@@ -174,7 +184,11 @@ class AcefoneFrameSerializer(FrameSerializer):
                 # Handle case where string doesn't match any enum value
                 logger.info(f"Invalid DTMF digit: {digit}")
                 return None
-        # elif message["event"] == "start":
-        #     self._stream_sid = message["streamSid"]
+        elif message["event"] == "start" and not self._stream_sid:
+            self._stream_sid = message["streamSid"]
 
         return None
+
+    async def _hang_up_call(self):
+        answer = {"event": "end", "streamSid": self._stream_sid, "call_id": self._call_id}
+        return answer

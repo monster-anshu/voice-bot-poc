@@ -54,6 +54,7 @@ async def websocket_endpoint(websocket: WebSocket):
         params=AcefoneFrameSerializer.InputParams(
             call_id=call_data['call_id'],
             stream_sid=call_data['stream_id'],
+            auto_hang_up=True
         )
     )
     

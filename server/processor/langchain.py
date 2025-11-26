@@ -77,8 +77,8 @@ class LangchainProcessor(FrameProcessor):
                 if isinstance(frame, OpenAILLMContextFrame)
                 else frame.context.get_messages()
             )
-            # message = messages[-1]
-            await self._ainvoke(messages)
+            message = messages[-1]
+            await self._ainvoke(message)
         else:
             await self.push_frame(frame, direction)
 
@@ -100,15 +100,15 @@ class LangchainProcessor(FrameProcessor):
             case _:
                 return ""
 
-    async def _ainvoke(self, messages: ChatCompletionMessageParam | LLMContextMessage):
+    async def _ainvoke(self, message: ChatCompletionMessageParam | LLMContextMessage):
         """Invoke the Langchain runnable with the provided text."""
-        # text = message["content"]
-        # logger.debug(f"Invoking chain with {text}")
+        text = message["content"]
+        logger.debug(f"Invoking chain with {text}")
         config = {"configurable": {"thread_id": self._participant_id}}
         await self.push_frame(LLMFullResponseStartFrame())
         try:
             async for tokens in self._chain.astream(
-                {"messages": messages},
+                {"messages": message},
                 config=config,
                 stream_mode="messages",
             ):
