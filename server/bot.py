@@ -46,7 +46,7 @@ from pipecat.transports.websocket.fastapi import FastAPIWebsocketParams, FastAPI
 from db.redis import redisClient
 from factory.llm import create_llm_service, gemini_llm
 from factory.stt import create_stt_service, sarvam_sst
-from factory.tools import create_tools
+from factory.tools.factory import create_tools
 from factory.tts import create_tts_service, sarvam_tts
 from processor.langchain import LangchainProcessor
 
