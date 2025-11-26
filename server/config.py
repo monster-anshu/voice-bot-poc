@@ -5,6 +5,7 @@ from dotenv import load_dotenv
 # Load .env file
 load_dotenv()
 
+
 class Config:
     # Cartesia (STT/TTS)
     CARTESIA_API_KEY = os.getenv("CARTESIA_API_KEY")
@@ -45,4 +46,3 @@ if __name__ == "__main__":
     print("REDIS_CACHE_PORT:", Config.REDIS_CACHE_PORT)
     print("REDIS_CACHE_USERNAME:", Config.REDIS_CACHE_USERNAME)
     print("REDIS_CACHE_PASSWORD:", Config.REDIS_CACHE_PASSWORD)
-

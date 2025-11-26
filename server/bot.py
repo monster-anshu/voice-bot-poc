@@ -24,10 +24,12 @@ import os
 from dataclasses import dataclass
 
 from loguru import logger
+from pipecat.adapters.schemas.tools_schema import ToolsSchema
 from pipecat.audio.turn.smart_turn.local_smart_turn_v3 import LocalSmartTurnAnalyzerV3
 from pipecat.audio.vad.silero import SileroVADAnalyzer
 from pipecat.audio.vad.vad_analyzer import VADParams
 from pipecat.frames.frames import LLMRunFrame
+from pipecat.observers.loggers.llm_log_observer import LLMLogObserver
 from pipecat.pipeline.pipeline import Pipeline
 from pipecat.pipeline.runner import PipelineRunner
 from pipecat.pipeline.task import PipelineParams, PipelineTask
@@ -42,10 +44,10 @@ from pipecat.transports.websocket.fastapi import FastAPIWebsocketParams, FastAPI
 
 # Config
 from db.redis import redisClient
-from factory.langchain import get_agent
+from factory.llm import create_llm_service, gemini_llm
 from factory.stt import create_stt_service, sarvam_sst
+from factory.tools import create_tools
 from factory.tts import create_tts_service, sarvam_tts
-from factory.types import gemini_llm
 from processor.langchain import LangchainProcessor
 
 
@@ -55,7 +57,13 @@ class BotConfig:
     max_tokens: int = 200
 
 
-async def run_bot(transport: BaseTransport):
+@dataclass
+class ConversationInfo:
+    id: str
+    streamId: str
+
+
+async def run_bot(transport: BaseTransport, info: ConversationInfo):
     """Main bot logic."""
     logger.info("Starting bot")
 
@@ -73,13 +81,24 @@ async def run_bot(transport: BaseTransport):
         return task
 
     # LLM service
-    agent = get_agent(
-        config=gemini_llm,
-        system_prompt=bot_config.system_prompt,
-        get_task=get_task,
-    )
+    llm = create_llm_service(config=gemini_llm)
 
-    llm = LangchainProcessor(chain=agent, participant_id="TEST")
+    # Tools
+    user_tools = create_tools(get_task=get_task)
+    standard_tools = []
+    for tool in user_tools:
+        llm.register_function(tool.name, tool.call)
+        standard_tools.append(tool.schema)
+
+    tools = ToolsSchema(standard_tools=standard_tools)
+
+    # agent = get_agent(
+    #     config=gemini_llm,
+    #     system_prompt=bot_config.system_prompt,
+    #     get_task=get_task,
+    # )
+
+    # llm = LangchainProcessor(chain=agent, participant_id=info.id)
 
     messages = [
         {
@@ -87,7 +106,7 @@ async def run_bot(transport: BaseTransport):
             "content": bot_config.system_prompt,
         },
     ]
-    context = LLMContext(messages)
+    context = LLMContext(messages=messages, tools=tools)
     context_aggregator = LLMContextAggregatorPair(context)
 
     transcript = TranscriptProcessor()
@@ -109,6 +128,7 @@ async def run_bot(transport: BaseTransport):
 
     task = PipelineTask(
         pipeline,
+        observers=[LLMLogObserver()],
         params=PipelineParams(
             enable_metrics=True,
             enable_usage_metrics=True,
@@ -130,7 +150,7 @@ async def run_bot(transport: BaseTransport):
     @transcript.event_handler("on_transcript_update")
     async def handle_update(processor, frame):
         for message in frame.messages:
-            print(f"{message.role}: {message.content}")
+            logger.info(f"{message.role}: {message.content}")
 
     runner = PipelineRunner(handle_sigint=False)
 

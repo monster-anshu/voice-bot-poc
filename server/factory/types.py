@@ -35,12 +35,3 @@ class TTSConfig(BaseProviderConfig):
 class LLMConfig(BaseProviderConfig):
     def get_type(self) -> str:
         return "llm"
-
-
-
-gemini_llm = LLMConfig(
-    provider="GOOGLE",
-    model=Config.GOOGLE_MODEL,
-    api_key=Config.GOOGLE_API_KEY
-)
-

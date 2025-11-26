@@ -2,10 +2,13 @@ from typing import Any, Callable
 
 import httpx
 from langchain.agents import create_agent
-from langchain.agents.middleware import ModelRequest, ModelResponse, wrap_tool_call
+from langchain.agents.middleware import (
+    SummarizationMiddleware,
+    wrap_tool_call,
+)
 from langchain.chat_models import BaseChatModel
 from langchain.messages import ToolMessage
-from langchain.tools import tool
+from langchain.tools import ToolRuntime, tool
 from langchain.tools.tool_node import ToolCallRequest
 from langchain_google_genai import ChatGoogleGenerativeAI
 from langgraph.checkpoint.memory import InMemorySaver
@@ -18,8 +21,7 @@ from pipecat.frames.frames import (
 )
 from pipecat.pipeline.task import PipelineTask
 
-from config import Config
-from factory.config import TOOLS_CONFIG
+from factory.tools import TOOLS_CONFIG
 from factory.types import LLMConfig
 
 
@@ -31,16 +33,14 @@ def build_tool(api_config):
     )
     async def api_call(
         *args,
+        runtime: ToolRuntime,
         **kwargs,
     ):
         method = api_config["method"]
         url = api_config["url"]
-        print("Args", args)
-        print("kwargs", kwargs)
         async with httpx.AsyncClient() as client:
             res = await client.request(url=url, method=method, json=kwargs)
         jsonResponse = res.json()
-        print("Response: ", jsonResponse)
         return jsonResponse
 
     return api_call
@@ -50,12 +50,14 @@ def load_user_tools(config):
     return [build_tool(cfg) for cfg in config.values()]
 
 
+checkpointer = InMemorySaver()
+
+
 def get_agent(
     config: LLMConfig,
     system_prompt: str,
     get_task: Callable[[Any], PipelineTask],
 ):
-    checkpointer = InMemorySaver()
     tools = load_user_tools(TOOLS_CONFIG)
     model: BaseChatModel | None = None
 
@@ -74,7 +76,6 @@ def get_agent(
         )
         try:
             result: ToolMessage = await handler(request)
-            print(f"Tool completed successfully", result)
             await task.queue_frame(
                 FunctionCallResultFrame(
                     function_name=request.tool_call.get("name"),
@@ -90,7 +91,6 @@ def get_agent(
                 function_name=request.tool_call.get("name"),
                 tool_call_id=request.tool_call.get("id"),
             )
-            print(f"Tool failed: {e}")
             raise
 
     @tool(description="Hangup the call when needed.")
@@ -98,21 +98,29 @@ def get_agent(
         task: PipelineTask = get_task()
         await task.queue_frames([EndFrame()])
 
+    tools.extend([hangup_call])
+
     if config.provider == "GOOGLE":
         model = ChatGoogleGenerativeAI(
             model=config.model,
             google_api_key=config.api_key,
         )
 
-    tools.extend([hangup_call])
-
     agent = create_agent(
         model=model,
         tools=tools,
         system_prompt=system_prompt,
         checkpointer=checkpointer,
-        middleware=[monitor_tool],
+        middleware=[
+            monitor_tool,
+            SummarizationMiddleware(
+                model=model,
+                max_tokens_before_summary=400,
+                messages_to_keep=20,
+            ),
+        ],
     )
+
     return agent
 
 

@@ -101,10 +101,7 @@ class AcefoneFrameSerializer(FrameSerializer):
         Returns:
             Serialized data as string or bytes, or None if the frame isn't handled.
         """
-        if (
-            self._params.auto_hang_up
-            and isinstance(frame, (EndFrame, CancelFrame))
-        ):
+        if self._params.auto_hang_up and isinstance(frame, (EndFrame, CancelFrame)):
             answer = await self._hang_up_call()
             return json.dumps(answer)
         if isinstance(frame, InterruptionFrame):
