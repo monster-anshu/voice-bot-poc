@@ -21,8 +21,8 @@ from pipecat.frames.frames import (
 )
 from pipecat.pipeline.task import PipelineTask
 
-from factory.tools import TOOLS_CONFIG
-from factory.types import LLMConfig
+from factory.llm import LLMConfig
+from factory.tools.static_tools import TOOLS_CONFIG
 
 
 def build_tool(api_config):
@@ -98,7 +98,7 @@ def get_agent(
         task: PipelineTask = get_task()
         await task.queue_frames([EndFrame()])
 
-    tools.extend([hangup_call])
+    # tools.extend([hangup_call])
 
     if config.provider == "GOOGLE":
         model = ChatGoogleGenerativeAI(
@@ -112,7 +112,7 @@ def get_agent(
         system_prompt=system_prompt,
         checkpointer=checkpointer,
         middleware=[
-            monitor_tool,
+            # monitor_tool,
             SummarizationMiddleware(
                 model=model,
                 max_tokens_before_summary=400,
@@ -124,15 +124,3 @@ def get_agent(
     return agent
 
 
-# agent = get_agent("You are a voice bot")
-
-
-# async def main():
-#     async for token in agent.astream(
-#         {"messages": "what is the weather in sf"}, stream_mode="messages"
-#     ):
-#         print(token[0].content)
-
-
-# if __name__ == "__main__":
-#     asyncio.run(main())

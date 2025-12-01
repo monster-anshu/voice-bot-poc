@@ -1,0 +1,17 @@
+from beanie import init_beanie
+from pymongo import AsyncMongoClient
+
+from config import Config
+
+from .voice_agent import VoiceAgent
+
+
+async def init_db():
+    default_client = AsyncMongoClient(Config.MONGO_DB_MAIN_URL)
+    await default_client.aconnect()
+    database = default_client.get_default_database()
+    await init_beanie(
+        database=database,
+        document_models=[VoiceAgent],
+    )
+    return default_client

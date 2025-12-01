@@ -3,7 +3,7 @@ import os
 from dotenv import load_dotenv
 
 # Load .env file
-load_dotenv()
+load_dotenv(override=True)
 
 
 class Config:
@@ -25,11 +25,17 @@ class Config:
     GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY")
     GOOGLE_MODEL = os.getenv("GOOGLE_MODEL")
 
+    # Open AI 
+    OPEN_AI_KEY = os.getenv("OPEN_AI_KEY")
+
     # Redis
     REDIS_CACHE_HOST = os.getenv("REDIS_CACHE_HOST")
     REDIS_CACHE_PORT = int(os.getenv("REDIS_CACHE_PORT", 6379))
     REDIS_CACHE_USERNAME = os.getenv("REDIS_CACHE_USERNAME")
     REDIS_CACHE_PASSWORD = os.getenv("REDIS_CACHE_PASSWORD")
+
+    # Mongo DB
+    MONGO_DB_MAIN_URL = os.getenv("MONGO_DB_MAIN_URL")
 
 
 if __name__ == "__main__":
@@ -46,3 +52,4 @@ if __name__ == "__main__":
     print("REDIS_CACHE_PORT:", Config.REDIS_CACHE_PORT)
     print("REDIS_CACHE_USERNAME:", Config.REDIS_CACHE_USERNAME)
     print("REDIS_CACHE_PASSWORD:", Config.REDIS_CACHE_PASSWORD)
+    print("MONGO_DB_MAIN_URL:", Config.MONGO_DB_MAIN_URL)

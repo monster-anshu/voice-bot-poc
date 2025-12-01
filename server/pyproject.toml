@@ -4,10 +4,11 @@ version = "0.1.0"
 description = "Voice AI bot built with Pipecat"
 requires-python = ">=3.10"
 dependencies = [
+    "beanie>=2.0.1",
     "httpx>=0.28.1",
     "langchain-community>=0.4.1",
     "langchain[google-genai]>=1.0.8",
-    "pipecat-ai[cartesia,deepgram,elevenlabs,google,local-smart-turn-v3,runner,sarvam,silero,websocket]",
+    "pipecat-ai[cartesia,deepgram,elevenlabs,google,local-smart-turn-v3,openai,runner,sarvam,silero,websocket]>=0.0.96",
     "pipecatcloud",
     "redis>=7.1.0",
     "torch>=2.9.1",

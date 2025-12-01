@@ -1,14 +1,8 @@
-#
-# Copyright (c) 2025, Daily
-#
-# SPDX-License-Identifier: BSD 2-Clause License
-#
 import asyncio
 from contextlib import asynccontextmanager
 
 import uvicorn
-from dotenv import load_dotenv
-from fastapi import FastAPI, WebSocket
+from fastapi import FastAPI, WebSocket, status
 from fastapi.middleware.cors import CORSMiddleware
 from loguru import logger
 
@@ -17,13 +11,12 @@ from pipecat.audio.turn.smart_turn.local_smart_turn_v3 import LocalSmartTurnAnal
 from pipecat.audio.vad.silero import SileroVADAnalyzer, VADParams
 from pipecat.transports.websocket.fastapi import FastAPIWebsocketParams, FastAPIWebsocketTransport
 
-from bot import ConversationInfo, run_bot
+from bot import ConversationInfo, VoiceBotRunner
+from db.mongo.connection import init_db
 from db.redis import redisClient
 from serializers.acefone import AcefoneFrameSerializer
 from serializers.utils import parse_telephony_websocket
-
-# Load environment variables
-load_dotenv(override=True)
+from services.voice_agent import VoiceAgentService
 
 
 @asynccontextmanager
@@ -31,6 +24,7 @@ async def lifespan(app: FastAPI):
     # Load the ML model
     pong = await redisClient.ping()
     logger.info("Redis connected", pong)
+    await init_db()
     yield
     # Clean up the ML models and release the resources
     await redisClient.aclose()
@@ -50,14 +44,27 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+voice_agent_service = VoiceAgentService()
+voice_agent_runner = VoiceBotRunner()
 
 @app.websocket("/ws")
 async def websocket_endpoint(websocket: WebSocket):
-    await websocket.accept()
-    logger.info("WebSocket connection accepted")
-    transport_type, call_data = await parse_telephony_websocket(websocket)
+    voice_agent = await voice_agent_service.getById("")
 
-    info = ConversationInfo(id=call_data["call_id"], streamId=call_data["stream_id"])
+    if voice_agent is None:
+        await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
+        logger.info("Webhook connection rejected")
+        return
+
+    await websocket.accept()
+    transport_type, call_data = await parse_telephony_websocket(websocket)
+    logger.info("WebSocket connection accepted")
+
+    info = ConversationInfo(
+        id=call_data["call_id"],
+        streamId=call_data["stream_id"],
+        agent_id=voice_agent.id,
+    )
 
     serializer = AcefoneFrameSerializer(
         params=AcefoneFrameSerializer.InputParams(
@@ -72,16 +79,15 @@ async def websocket_endpoint(websocket: WebSocket):
         websocket=websocket,
         params=FastAPIWebsocketParams(
             audio_in_enabled=True,
-            # audio_in_filter=krisp_filter,
             audio_out_enabled=True,
-            add_wav_header=False,
-            vad_analyzer=SileroVADAnalyzer(params=VADParams(stop_secs=0.2)),
+            # audio_in_filter=krisp_filter,
+            vad_analyzer=SileroVADAnalyzer(params=VADParams(stop_secs=0.25)),
             turn_analyzer=LocalSmartTurnAnalyzerV3(),
             serializer=serializer,
         ),
     )
 
-    await run_bot(transport=transport, info=info)
+    await voice_agent_runner.run_bot(transport=transport, info=info,)
 
 
 async def main():
