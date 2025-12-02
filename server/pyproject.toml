@@ -9,6 +9,7 @@ dependencies = [
     "langchain-community>=0.4.1",
     "langchain[google-genai]>=1.0.8",
     "pipecat-ai[cartesia,deepgram,elevenlabs,google,local-smart-turn-v3,openai,runner,sarvam,silero,websocket]>=0.0.96",
+    "pipecat-murf-tts>=0.1.0",
     "pipecatcloud",
     "redis>=7.1.0",
     "torch>=2.9.1",

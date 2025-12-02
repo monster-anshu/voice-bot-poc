@@ -6,7 +6,7 @@ from db.mongo.voice_agent import VoiceAgent
 class VoiceAgentService:
     async def getById(self, id: str = None):
         # TODO: only for development
-        agent = await VoiceAgent.find_one(VoiceAgent.llm.provider == "google")
+        agent = await VoiceAgent.find_one(VoiceAgent.llm.provider == "openai")
         if agent:
             return agent
 

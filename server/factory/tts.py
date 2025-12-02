@@ -1,6 +1,7 @@
 from pipecat.services.deepgram.tts import DeepgramTTSService
 from pipecat.services.sarvam.tts import SarvamTTSService
 from pipecat.services.tts_service import TTSService
+from pipecat_murf_tts import MurfTTSService
 
 from config import Config
 from db.mongo.voice_agent import TTSConfig
@@ -36,6 +37,16 @@ def create_tts_service(config: TTSConfig):
             api_key=Config.DEEPGRAM_API_KEY,
             model=config.model,
             voice=config.voice_id,
+        )
+
+    if config.provider == "murf":
+        tts_service = MurfTTSService(
+            api_key=Config.MURF_API_KEY,
+            params=MurfTTSService.InputParams(
+                voice_id=config.voice_id,
+                model=config.model,
+                style="Conversational",
+            ),
         )
 
     return tts_service
