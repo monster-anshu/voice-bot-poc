@@ -2579,10 +2579,10 @@ dependencies = [
     { name = "langchain", extra = ["google-genai"] },
     { name = "langchain-community" },
     { name = "pipecat-ai", extra = ["cartesia", "deepgram", "elevenlabs", "google", "local-smart-turn-v3", "openai", "runner", "sarvam", "silero", "websocket"] },
-    { name = "pipecat-murf-tts" },
     { name = "pipecatcloud" },
     { name = "redis" },
     { name = "torch" },
+    { name = "websockets" },
 ]
 
 [package.dev-dependencies]
@@ -2598,10 +2598,10 @@ requires-dist = [
     { name = "langchain", extras = ["google-genai"], specifier = ">=1.0.8" },
     { name = "langchain-community", specifier = ">=0.4.1" },
     { name = "pipecat-ai", extras = ["cartesia", "deepgram", "elevenlabs", "google", "local-smart-turn-v3", "openai", "runner", "sarvam", "silero", "websocket"], specifier = ">=0.0.96" },
-    { name = "pipecat-murf-tts", specifier = ">=0.1.0" },
     { name = "pipecatcloud" },
     { name = "redis", specifier = ">=7.1.0" },
     { name = "torch", specifier = ">=2.9.1" },
+    { name = "websockets", specifier = ">=15.0.1" },
 ]
 
 [package.metadata.requires-dev]
@@ -2689,21 +2689,6 @@ dependencies = [
     { name = "fastapi", extra = ["all"] },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/6d/c8/19e9edb707581431c74e57da386656b9f9072c7a968f5fa49005e0b53cd6/pipecat_ai_small_webrtc_prebuilt-1.0.0.tar.gz", hash = "sha256:7e3d1cba420842d469ee9ecae321a086732392acb2625d5587a54d28a16ca0ea", size = 563883, upload-time = "2025-07-25T17:57:53.266Z" }
-
-[[package]]
-name = "pipecat-murf-tts"
-version = "0.1.0"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "loguru" },
-    { name = "pipecat-ai" },
-    { name = "python-dotenv" },
-    { name = "websockets" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/ea/d2/5c680291f261da26ffccb81e7f567d61a297a6575af74259ff5f5aca6831/pipecat_murf_tts-0.1.0.tar.gz", hash = "sha256:b04e1f916072f10b855fa4e1dbe356c58c8de50732a83e3099319d18a391ea30", size = 103460, upload-time = "2025-11-06T22:07:31.344Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/a9/c0/f75311c0449d9e8b44331ab686d1221f294179d40e8a058fddc4f9481e97/pipecat_murf_tts-0.1.0-py3-none-any.whl", hash = "sha256:7bc6c62b3ba29d9e35388c5afbccd79e9b04a4fff339a51281c1b0f166799341", size = 10350, upload-time = "2025-11-06T22:07:29.62Z" },
-]
 
 [[package]]
 name = "pipecatcloud"

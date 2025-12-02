@@ -25,14 +25,19 @@ def create_llm_service(config: LLMConfig):
         llm_service = GoogleLLMService(
             api_key=Config.GOOGLE_API_KEY,
             model=config.model,
-            params=GoogleLLMService.InputParams(),
+            params=GoogleLLMService.InputParams(
+                max_tokens=config.max_tokens,
+                temperature=config.temperature,
+            ),
         )
 
     if config.provider == "openai":
         llm_service = OpenAILLMService(
             api_key=Config.OPEN_AI_KEY,
             model=config.model,
-            params=OpenAILLMService.InputParams(),
+            params=OpenAILLMService.InputParams(
+                max_completion_tokens=config.max_tokens,
+            ),
         )
 
     return llm_service

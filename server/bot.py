@@ -60,6 +60,10 @@ class VoiceBotRunner:
         llm_service = create_llm_service(config=agent_config.llm)
 
         if stt_service is None or tts_service is None or llm_service is None:
+            logger.info(f"STT Service {stt_service}")
+            logger.info(f"TTS Service {tts_service}")
+            logger.info(f"LLM Service {llm_service}")
+            logger.error("Invalid services")
             return False
 
         # Tools
@@ -105,7 +109,7 @@ class VoiceBotRunner:
                 transport.input(),
                 stt_service,
                 transcript.user(),
-                # stt_mute_processor,
+                stt_mute_processor,
                 context_aggregator.user(),
                 llm_service,
                 tts_service,

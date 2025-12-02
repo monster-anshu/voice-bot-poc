@@ -1,10 +1,10 @@
 from pipecat.services.deepgram.tts import DeepgramTTSService
 from pipecat.services.sarvam.tts import SarvamTTSService
 from pipecat.services.tts_service import TTSService
-from pipecat_murf_tts import MurfTTSService
 
 from config import Config
 from db.mongo.voice_agent import TTSConfig
+from pipecat_extend.services.murf.tts import MurfTTSService
 
 # sarvam_tts = TTSConfig(
 #     provider="sarvam",
