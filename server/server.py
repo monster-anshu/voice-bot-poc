@@ -47,9 +47,10 @@ app.add_middleware(
 voice_agent_service = VoiceAgentService()
 voice_agent_runner = VoiceBotRunner()
 
+
 @app.websocket("/ws")
 async def websocket_endpoint(websocket: WebSocket):
-    voice_agent = await voice_agent_service.getById("")
+    voice_agent = await voice_agent_service.getById()
 
     if voice_agent is None:
         await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
@@ -87,7 +88,11 @@ async def websocket_endpoint(websocket: WebSocket):
         ),
     )
 
-    await voice_agent_runner.run_bot(transport=transport, info=info,)
+    await voice_agent_runner.run_bot(
+        transport=transport,
+        info=info,
+        agent_config=voice_agent,
+    )
 
 
 async def main():

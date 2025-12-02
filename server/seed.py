@@ -16,22 +16,52 @@ async def seed():
     print("Connected to MongoDB")
 
     # Create a new bot config
-    bot_config = VoiceAgent(
-        llm=LLMConfig(
-            provider="google",
-            model="gemini-2.5-flash-lite",
-            max_tokens=200,
-            temperature=0.7,
-            system_prompt="Respond like a helpful AI assistant.",
+    voice_agents = [
+        VoiceAgent(
+            llm=LLMConfig(
+                provider="google",
+                model="gemini-2.5-flash-lite",
+                max_tokens=200,
+                temperature=0.7,
+                system_prompt="Respond like a helpful AI assistant.",
+            ),
+            tts=TTSConfig(
+                provider="sarvam",
+                model="bulbul:v2",
+                voice_id="hitesh",
+            ),
+            stt=STTConfig(
+                provider="sarvam",
+                model="saarika:v2.5",
+                language="hi",
+            ),
+            tools=[],
+            pre_def_func=PreDefinedFunctionConfig(end_call=True),
         ),
-        tts=TTSConfig(provider="sarvam", model="bulbul:v2", voice_id="hitesh",),
-        stt=STTConfig(provider="sarvam", model="saarika:v2.5", language="hi"),
-        tools=[],
-        pre_def_func=PreDefinedFunctionConfig(end_call=True),
-    )
+        VoiceAgent(
+            llm=LLMConfig(
+                provider="openai",
+                model="gpt-5-mini",
+                max_tokens=200,
+                temperature=0.7,
+                system_prompt="Respond like a helpful AI assistant.",
+            ),
+            tts=TTSConfig(
+                provider="murf",
+                model="FALCON",
+                voice_id="Matthew",
+            ),
+            stt=STTConfig(
+                provider="elevenlabs",
+                model="scribe_v2_realtime",
+            ),
+            tools=[],
+            pre_def_func=PreDefinedFunctionConfig(end_call=True),
+        ),
+    ]
 
+    await VoiceAgent.insert_many(voice_agents)
     # Insert to DB
-    await bot_config.insert()
 
     print("🎉 Sample Voice Bot config inserted successfully!")
 
