@@ -8,7 +8,6 @@ class VoiceAgentService:
         # TODO: only for development
         agent = await VoiceAgent.find_one(
             VoiceAgent.llm.provider == "google",
-            VoiceAgent.tts.provider == "murf",
         )
         if agent:
             return agent

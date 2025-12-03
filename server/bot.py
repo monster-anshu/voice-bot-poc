@@ -1,17 +1,26 @@
+import sys
 from dataclasses import dataclass
 
 from loguru import logger
 from pipecat.adapters.schemas.tools_schema import ToolsSchema
+from pipecat.audio.turn.smart_turn.local_smart_turn_v3 import LocalSmartTurnAnalyzerV3
+from pipecat.audio.vad.silero import SileroVADAnalyzer, VADParams
 from pipecat.frames.frames import LLMRunFrame
+from pipecat.observers.loggers.llm_log_observer import LLMLogObserver
+from pipecat.observers.loggers.user_bot_latency_log_observer import UserBotLatencyLogObserver
 from pipecat.pipeline.pipeline import Pipeline
 from pipecat.pipeline.runner import PipelineRunner
 from pipecat.pipeline.task import PipelineParams, PipelineTask
 from pipecat.processors.aggregators.llm_context import LLMContext
 from pipecat.processors.aggregators.llm_response_universal import LLMContextAggregatorPair
 from pipecat.processors.filters.stt_mute_filter import STTMuteConfig, STTMuteFilter, STTMuteStrategy
+from pipecat.processors.frameworks.rtvi import RTVIObserver, RTVIProcessor
 from pipecat.processors.transcript_processor import TranscriptProcessor
-from pipecat.transports.base_transport import BaseTransport
+from pipecat.runner.types import RunnerArguments
+from pipecat.transports.base_transport import BaseTransport, TransportParams
+from pipecat.transports.smallwebrtc.transport import SmallWebRTCTransport
 
+from db.mongo.connection import init_db
 from db.mongo.voice_agent import VoiceAgent
 
 # Config
@@ -38,10 +47,10 @@ class VoiceBotRunner:
         self,
         transport: BaseTransport,
         agent_config: VoiceAgent,
-        info: ConversationInfo,
     ):
         """Main bot logic."""
         logger.info("Starting bot")
+        agent_config.llm.system_prompt = "You are a helpfull voice agent."
 
         # redis_config_for_bot = await redisClient.hgetall("voice_bot_config")
         # bot_config = BotConfig(**redis_config_for_bot)
@@ -59,10 +68,10 @@ class VoiceBotRunner:
         # LLM service
         llm_service = create_llm_service(config=agent_config.llm)
 
+        logger.info(f"STT Service {stt_service}")
+        logger.info(f"TTS Service {tts_service}")
+        logger.info(f"LLM Service {llm_service}")
         if stt_service is None or tts_service is None or llm_service is None:
-            logger.info(f"STT Service {stt_service}")
-            logger.info(f"TTS Service {tts_service}")
-            logger.info(f"LLM Service {llm_service}")
             logger.error("Invalid services")
             return False
 
@@ -103,10 +112,13 @@ class VoiceBotRunner:
             ),
         )
 
+        rtvi = RTVIProcessor()
+        
         # Pipeline - assembled from reusable components
         pipeline = Pipeline(
             [
                 transport.input(),
+                rtvi,
                 stt_service,
                 transcript.user(),
                 stt_mute_processor,
@@ -121,18 +133,18 @@ class VoiceBotRunner:
 
         task = PipelineTask(
             pipeline,
-            # observers=[LLMLogObserver()],
             params=PipelineParams(
-                enable_metrics=True,
-                enable_usage_metrics=True,
+                enable_metrics=False,
+                enable_usage_metrics=False,
             ),
+            observers=[RTVIObserver(rtvi), UserBotLatencyLogObserver(), LLMLogObserver()],
         )
 
         @transport.event_handler("on_client_connected")
         async def on_client_connected(transport, client):
             logger.info("Client connected")
             # Kick off the conversation
-            messages.append({"role": "system", "content": "Start the conversation"})
+            messages.append({"role": "user", "content": "Start the conversation"})
             await task.queue_frames([LLMRunFrame()])
 
         @transport.event_handler("on_client_disconnected")
@@ -148,3 +160,78 @@ class VoiceBotRunner:
         runner = PipelineRunner(handle_sigint=False)
 
         await runner.run(task)
+
+
+async def bot(runner_args: RunnerArguments):
+    """Main bot entry point."""
+    await init_db()
+    voice_agent_runner = VoiceBotRunner()
+
+    # TTS
+    murf_tts = VoiceAgent.TTSConfig(provider="murf", model="FALCON", voice_id="Matthew")
+
+    sarvam_tts = VoiceAgent.TTSConfig(
+        provider="sarvam",
+        model="bulbul:v2",
+        voice_id="hitesh",
+    )
+
+    # LLM
+    gemini_llm = VoiceAgent.LLMConfig(
+        provider="google",
+        model="gemini-2.5-flash-lite",
+    )
+
+    openai_llm = VoiceAgent.LLMConfig(
+        provider="openai",
+        model="gpt-4.1-nano",
+    )
+
+    # STT
+    sarvam_sst = VoiceAgent.STTConfig(
+        provider="sarvam",
+        model="saarika:v2.5",
+    )
+
+    elevenlabs_stt = VoiceAgent.STTConfig(
+        provider="elevenlabs",
+        model="scribe_v2_realtime",
+    )
+
+    voice_agent = VoiceAgent(
+        tools=[],
+        stt=sarvam_sst,
+        llm=openai_llm,
+        tts=murf_tts,
+        pre_def_func=VoiceAgent.PreDefinedFunctionConfig(
+            end_call=True,
+        ),
+    )
+
+    transport = SmallWebRTCTransport(
+        params=TransportParams(
+            audio_in_enabled=True,
+            audio_out_enabled=True,
+            video_in_enabled=False,
+            video_out_enabled=False,
+            vad_analyzer=SileroVADAnalyzer(
+                params=VADParams(
+                    start_secs=0.2,
+                    stop_secs=0.2,
+                )
+            ),
+            turn_analyzer=LocalSmartTurnAnalyzerV3(),
+        ),
+        webrtc_connection=runner_args.webrtc_connection,
+    )
+
+    await voice_agent_runner.run_bot(
+        transport=transport,
+        agent_config=voice_agent,
+    )
+
+
+if __name__ == "__main__":
+    from pipecat.runner.run import main
+
+    main()

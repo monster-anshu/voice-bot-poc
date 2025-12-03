@@ -3,25 +3,11 @@ from pipecat.services.sarvam.tts import SarvamTTSService
 from pipecat.services.tts_service import TTSService
 
 from config import Config
-from db.mongo.voice_agent import TTSConfig
+from db.mongo.voice_agent import VoiceAgent
 from pipecat_extend.services.murf.tts import MurfTTSService
 
-# sarvam_tts = TTSConfig(
-#     provider="sarvam",
-#     model="bulbul:v2",
-#     voice_id="hitesh",
-#     api_key=Config.SARVAM_API_KEY,
-# )
 
-# deepgram_tts = TTSConfig(
-#     provider="deepgram",
-#     model="NA",
-#     voice_id=Config.DEEPGRAM_VOICE_ID,
-#     api_key=Config.DEEPGRAM_API_KEY,
-# )
-
-
-def create_tts_service(config: TTSConfig):
+def create_tts_service(config: VoiceAgent.TTSConfig):
     tts_service: TTSService | None = None
 
     if config.provider == "sarvam":
@@ -42,6 +28,8 @@ def create_tts_service(config: TTSConfig):
     if config.provider == "murf":
         tts_service = MurfTTSService(
             api_key=Config.MURF_API_KEY,
+            # url="wss://in.api.murf.ai/v1/speech/stream",
+            url="wss://in.api.murf.ai/v1/speech/stream-input",
             params=MurfTTSService.InputParams(
                 voice_id=config.voice_id,
                 model=config.model,

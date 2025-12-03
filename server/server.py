@@ -82,7 +82,12 @@ async def websocket_endpoint(websocket: WebSocket):
             audio_in_enabled=True,
             audio_out_enabled=True,
             # audio_in_filter=krisp_filter,
-            vad_analyzer=SileroVADAnalyzer(params=VADParams(stop_secs=0.25)),
+            vad_analyzer=SileroVADAnalyzer(
+                params=VADParams(
+                    start_secs=0.2,
+                    stop_secs=0.2,
+                )
+            ),
             turn_analyzer=LocalSmartTurnAnalyzerV3(),
             serializer=serializer,
         ),
@@ -90,7 +95,6 @@ async def websocket_endpoint(websocket: WebSocket):
 
     await voice_agent_runner.run_bot(
         transport=transport,
-        info=info,
         agent_config=voice_agent,
     )
 

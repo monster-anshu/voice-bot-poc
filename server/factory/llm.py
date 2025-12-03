@@ -3,22 +3,10 @@ from pipecat.services.llm_service import LLMService
 from pipecat.services.openai.llm import OpenAILLMService
 
 from config import Config
-from db.mongo.voice_agent import LLMConfig
-
-# gemini_llm = LLMConfig(
-#     provider="google",
-#     model=Config.GOOGLE_MODEL,
-#     api_key=Config.GOOGLE_API_KEY,
-# )
-
-# openai_llm = LLMConfig(
-#     provider="openai",
-#     model="gpt-5-mini",
-#     api_key=Config.OPEN_AI_KEY,
-# )
+from db.mongo.voice_agent import VoiceAgent
 
 
-def create_llm_service(config: LLMConfig):
+def create_llm_service(config: VoiceAgent.LLMConfig):
     llm_service: LLMService | None = None
 
     if config.provider == "google":
