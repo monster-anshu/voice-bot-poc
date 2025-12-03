@@ -1,4 +1,5 @@
 import asyncio
+import threading
 from contextlib import asynccontextmanager
 
 import uvicorn
@@ -18,10 +19,21 @@ from serializers.acefone import AcefoneFrameSerializer
 from serializers.utils import parse_telephony_websocket
 from services.voice_agent import VoiceAgentService
 
+background_loop = None
+
+
+def start_event_loop():
+    global background_loop
+    background_loop = asyncio.new_event_loop()
+    asyncio.set_event_loop(background_loop)
+    background_loop.run_forever()
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Load the ML model
+    thread = threading.Thread(target=start_event_loop, daemon=True)
+    thread.start()
     pong = await redisClient.ping()
     logger.info("Redis connected", pong)
     await init_db()
