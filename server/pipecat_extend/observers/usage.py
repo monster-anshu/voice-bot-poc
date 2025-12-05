@@ -80,8 +80,8 @@ class UsagesObserver(BaseObserver):
             c_id=self._conversation.id,
             u_id=self._conversation.user_id,
         )
-        await voice_agent_flow.insert()
         await self.usages.insert()
+        await voice_agent_flow.insert()
 
     async def on_push_frame(self, data: FramePushed):
         src = data.source

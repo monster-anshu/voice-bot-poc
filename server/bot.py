@@ -1,13 +1,10 @@
 import sys
-from dataclasses import dataclass
 
 from loguru import logger
 from pipecat.adapters.schemas.tools_schema import ToolsSchema
 from pipecat.audio.turn.smart_turn.local_smart_turn_v3 import LocalSmartTurnAnalyzerV3
 from pipecat.audio.vad.silero import SileroVADAnalyzer, VADParams
 from pipecat.frames.frames import LLMRunFrame
-from pipecat.observers.loggers.llm_log_observer import LLMLogObserver
-from pipecat.observers.loggers.user_bot_latency_log_observer import UserBotLatencyLogObserver
 from pipecat.pipeline.pipeline import Pipeline
 from pipecat.pipeline.runner import PipelineRunner
 from pipecat.pipeline.task import PipelineParams, PipelineTask
@@ -16,9 +13,15 @@ from pipecat.processors.aggregators.llm_response_universal import LLMContextAggr
 from pipecat.processors.filters.stt_mute_filter import STTMuteConfig, STTMuteFilter, STTMuteStrategy
 from pipecat.processors.frameworks.rtvi import RTVIObserver, RTVIProcessor
 from pipecat.processors.transcript_processor import TranscriptProcessor
-from pipecat.runner.types import SmallWebRTCRunnerArguments
-from pipecat.transports.base_transport import BaseTransport, TransportParams
+from pipecat.runner.types import (
+    RunnerArguments,
+    SmallWebRTCRunnerArguments,
+    WebSocketRunnerArguments,
+)
+from pipecat.transports.base_transport import TransportParams
+from pipecat.transports.smallwebrtc.connection import SmallWebRTCConnection
 from pipecat.transports.smallwebrtc.transport import SmallWebRTCTransport
+from pipecat.transports.websocket.fastapi import FastAPIWebsocketParams, FastAPIWebsocketTransport
 
 from db.mongo.connection import init_db
 from db.mongo.voice_agent import VoiceAgent
@@ -30,19 +33,69 @@ from factory.tools.factory import create_tools
 from factory.tts import create_tts_service
 from pipecat_extend.frame.conversation import ConversationInfoFrame
 from pipecat_extend.observers.usage import UsagesObserver
+from serializers.acefone import AcefoneFrameSerializer
 
 # from processor.langchain import LangchainProcessor
 
 
 class VoiceBotRunner:
     def __init__(self):
-        pass
+        self.turn_analyzer = LocalSmartTurnAnalyzerV3()
+        self.vad_analyzer = SileroVADAnalyzer(params=VADParams(start_secs=0.2, stop_secs=0.2))
+
+    def prepare_transport(
+        self,
+        runner_args: RunnerArguments,
+        conversation_frame: ConversationInfoFrame,
+    ):
+        transport = None  # initialize upfront
+
+        match runner_args:
+            case WebSocketRunnerArguments():
+                serializer = AcefoneFrameSerializer(
+                    params=AcefoneFrameSerializer.InputParams(
+                        call_id=conversation_frame.id,
+                        stream_sid=conversation_frame.stream_id,
+                        auto_hang_up=True,
+                    ),
+                )
+
+                transport = FastAPIWebsocketTransport(
+                    websocket=runner_args.websocket,
+                    params=FastAPIWebsocketParams(
+                        audio_in_enabled=True,
+                        audio_out_enabled=True,
+                        serializer=serializer,
+                        turn_analyzer=self.turn_analyzer,
+                        vad_analyzer=self.vad_analyzer,
+                    ),
+                )
+
+            case SmallWebRTCRunnerArguments():
+                transport = SmallWebRTCTransport(
+                    params=TransportParams(
+                        audio_in_enabled=True,
+                        audio_out_enabled=True,
+                        video_in_enabled=False,
+                        video_out_enabled=False,
+                        turn_analyzer=self.turn_analyzer,
+                        vad_analyzer=self.vad_analyzer,
+                    ),
+                    webrtc_connection=runner_args.webrtc_connection,
+                )
+
+        if not transport:
+            raise RuntimeError("Invalid Transport")
+
+        return transport
 
     async def run_bot(
         self,
-        transport: BaseTransport,
+        runner_args: RunnerArguments,
         conversation_frame: ConversationInfoFrame,
     ):
+        transport = self.prepare_transport(runner_args, conversation_frame)
+
         """Main bot logic."""
         logger.info("Starting bot")
         agent_config = conversation_frame.voice_agent
@@ -169,7 +222,6 @@ class VoiceBotRunner:
 async def bot(runner_args: SmallWebRTCRunnerArguments):
     """Main bot entry point."""
     await init_db()
-    voice_agent_runner = VoiceBotRunner()
 
     # TTS
     murf_tts = VoiceAgent.TTSConfig(provider="murf", model="FALCON", voice_id="Matthew")
@@ -209,8 +261,8 @@ async def bot(runner_args: SmallWebRTCRunnerArguments):
 
     voice_agent = VoiceAgent(
         tools=[],
-        stt=elevenlabs_stt,
-        llm=openrouter_llm,
+        stt=sarvam_sst,
+        llm=openai_llm,
         tts=murf_tts,
         pre_def_func=VoiceAgent.PreDefinedFunctionConfig(
             end_call=True,
@@ -218,33 +270,20 @@ async def bot(runner_args: SmallWebRTCRunnerArguments):
         user_id=4663,
     )
 
+    webrtc_connection: SmallWebRTCConnection = runner_args.webrtc_connection
+
     conversation_frame = ConversationInfoFrame(
-        id="TEST",
+        id=webrtc_connection.pc_id,
         voice_agent=voice_agent,
-        stream_id="TEST_STREAM",
+        stream_id=webrtc_connection.pc_id + "_STREAM",
         user_id=voice_agent.user_id,
     )
 
-    transport = SmallWebRTCTransport(
-        params=TransportParams(
-            audio_in_enabled=True,
-            audio_out_enabled=True,
-            video_in_enabled=False,
-            video_out_enabled=False,
-            vad_analyzer=SileroVADAnalyzer(
-                params=VADParams(
-                    start_secs=0.2,
-                    stop_secs=0.2,
-                )
-            ),
-            turn_analyzer=LocalSmartTurnAnalyzerV3(),
-        ),
-        webrtc_connection=runner_args.webrtc_connection,
-    )
     logger.remove()  # Remove default handler
     logger.add(sys.stderr, level="INFO")
+
     await voice_agent_runner.run_bot(
-        transport=transport,
+        runner_args=runner_args,
         conversation_frame=conversation_frame,
     )
 
@@ -252,4 +291,5 @@ async def bot(runner_args: SmallWebRTCRunnerArguments):
 if __name__ == "__main__":
     from pipecat.runner.run import main
 
+    voice_agent_runner = VoiceBotRunner()
     main()

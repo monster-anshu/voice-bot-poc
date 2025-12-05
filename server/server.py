@@ -10,15 +10,12 @@ from fastapi.middleware.cors import CORSMiddleware
 from loguru import logger
 
 # pipecat
-from pipecat.audio.turn.smart_turn.local_smart_turn_v3 import LocalSmartTurnAnalyzerV3
-from pipecat.audio.vad.silero import SileroVADAnalyzer, VADParams
-from pipecat.transports.websocket.fastapi import FastAPIWebsocketParams, FastAPIWebsocketTransport
+from pipecat.runner.types import WebSocketRunnerArguments
 
 from bot import VoiceBotRunner
 from db.mongo.connection import init_db
 from db.redis import redisClient
 from pipecat_extend.frame.conversation import ConversationInfoFrame
-from serializers.acefone import AcefoneFrameSerializer
 from serializers.utils import parse_telephony_websocket
 from services.voice_agent import VoiceAgentService
 
@@ -88,34 +85,10 @@ async def websocket_endpoint(websocket: WebSocket, voice_agent_id: str):
         user_id=voice_agent.user_id,
     )
 
-    serializer = AcefoneFrameSerializer(
-        params=AcefoneFrameSerializer.InputParams(
-            call_id=conversation_frame.id,
-            stream_sid=conversation_frame.stream_id,
-            auto_hang_up=True,
-        )
-    )
-
-    # krisp_filter = KrispFilter()
-    transport = FastAPIWebsocketTransport(
-        websocket=websocket,
-        params=FastAPIWebsocketParams(
-            audio_in_enabled=True,
-            audio_out_enabled=True,
-            # audio_in_filter=krisp_filter,
-            vad_analyzer=SileroVADAnalyzer(
-                params=VADParams(
-                    start_secs=0.2,
-                    stop_secs=0.2,
-                )
-            ),
-            turn_analyzer=LocalSmartTurnAnalyzerV3(),
-            serializer=serializer,
-        ),
-    )
+    runner_args = WebSocketRunnerArguments(websocket)
 
     await voice_agent_runner.run_bot(
-        transport=transport,
+        runner_args=runner_args,
         conversation_frame=conversation_frame,
     )
 
