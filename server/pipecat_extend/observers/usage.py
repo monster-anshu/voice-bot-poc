@@ -1,6 +1,7 @@
 import time
 
-from pipecat.frames.frames import EndFrame, MetricsFrame, StartFrame
+from loguru import logger
+from pipecat.frames.frames import CancelFrame, EndFrame, MetricsFrame, StartFrame, StopFrame
 from pipecat.metrics.metrics import (
     LLMTokenUsage,
     LLMUsageMetricsData,
@@ -9,15 +10,10 @@ from pipecat.metrics.metrics import (
 )
 from pipecat.observers.base_observer import BaseObserver, FramePushed
 
+from db.mongo.token_usages import TokenUsages
 from pipecat_extend.frame.conversation import ConversationInfoFrame
 
-
-class STTUsageMetricsData(MetricsData):
-    """Speech-to-Text usage metrics data."""
-
-    start: float
-    end: float
-    duration: float
+from .metrics import STTUsageMetricsData
 
 
 class UsagesObserver(BaseObserver):
@@ -31,7 +27,7 @@ class UsagesObserver(BaseObserver):
         super().__init__(name=name, **kwargs)
         self.llm_tokens = LLMUsageMetricsData(
             processor=frame.voice_agent.llm.provider,
-            model=frame.voice_agent.llm.provider,
+            model=frame.voice_agent.llm.model,
             value=LLMTokenUsage(
                 cache_creation_input_tokens=0,
                 cache_read_input_tokens=0,
@@ -44,14 +40,22 @@ class UsagesObserver(BaseObserver):
         self.tts_tokens = TTSUsageMetricsData(
             value=0,
             processor=frame.voice_agent.tts.provider,
-            model=frame.voice_agent.tts.provider,
+            model=frame.voice_agent.tts.model,
         )
         self.stt_tokens = STTUsageMetricsData(
-            processor=frame.voice_agent.tts.provider,
-            model=frame.voice_agent.tts.provider,
+            processor=frame.voice_agent.stt.provider,
+            model=frame.voice_agent.stt.model,
             duration=0,
             end=0,
             start=0,
+        )
+
+        self.usages = TokenUsages(
+            c_id=frame.id,
+            u_id=frame.user_id,
+            llm=self.llm_tokens,
+            stt=self.stt_tokens,
+            tts=self.tts_tokens,
         )
         self._is_end = False
 
@@ -67,16 +71,20 @@ class UsagesObserver(BaseObserver):
             self._voice_agent = frame.voice_agent
             return
 
-        if isinstance(frame, EndFrame) and not self._is_end:
+        if (
+            isinstance(frame, EndFrame)
+            or isinstance(frame, CancelFrame)
+            or isinstance(frame, StopFrame)
+        ) and not self._is_end:
             self._is_end = True
-            
+
             self.stt_tokens.end = time.time()
             self.stt_tokens.duration = round(self.stt_tokens.end - self.stt_tokens.start, 2)
 
-            print("TTS usages : ", self.tts_tokens.__dict__)
-            print("LLM usages : ", self.llm_tokens.__dict__)
-            print("STT Duration : ", self.stt_tokens.__dict__)
-            print("STT Duration : ", self.stt_tokens.duration)
+            logger.debug(f"TTS usages : {self.tts_tokens.__dict__}")
+            logger.debug(f"LLM usages : {self.llm_tokens.__dict__}")
+            logger.debug(f"STT Duration : {self.stt_tokens.__dict__}")
+            await self.usages.insert()
             return
 
         if isinstance(frame, StartFrame) and not self.stt_tokens.start:

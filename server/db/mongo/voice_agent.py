@@ -14,13 +14,11 @@ class VoiceAgent(Document):
         first_message_mode: str = "system"
         system_prompt: Optional[str] = ""
 
-
     class TTSConfig(BaseModel):
         provider: str
         model: str
         api_key: str | None = None
         voice_id: str
-
 
     class STTConfig(BaseModel):
         provider: str
@@ -28,10 +26,8 @@ class VoiceAgent(Document):
         api_key: str | None = None
         language: str = "en"
 
-
     class PreDefinedFunctionConfig(BaseModel):
         end_call: bool = False
-
 
     llm: LLMConfig
     tts: TTSConfig
@@ -39,6 +35,7 @@ class VoiceAgent(Document):
     tools: Optional[List[PydanticObjectId]] = Field(default_factory=list)
     pre_def_func: PreDefinedFunctionConfig
     structured_data: Optional[Any] = None
+    user_id: int
     # call_timeout: dict = {"silence_timeout": 10, "max_duration": 600}
 
     class Settings:

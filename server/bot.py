@@ -203,12 +203,14 @@ async def bot(runner_args: SmallWebRTCRunnerArguments):
         pre_def_func=VoiceAgent.PreDefinedFunctionConfig(
             end_call=True,
         ),
+        user_id=4663,
     )
 
     conversation_frame = ConversationInfoFrame(
         id="TEST",
         voice_agent=voice_agent,
         stream_id="TEST_STREAM",
+        user_id=voice_agent.user_id,
     )
 
     transport = SmallWebRTCTransport(

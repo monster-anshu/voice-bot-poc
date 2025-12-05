@@ -27,6 +27,9 @@ def create_stt_service(config: VoiceAgent.STTConfig):
         stt_service = ElevenLabsRealtimeSTTService(
             api_key=Config.ELEVENLABS_API_KEY,
             model=config.model,
+            params=ElevenLabsRealtimeSTTService.InputParams(
+                language_code="en"
+            )
         )
 
     return stt_service

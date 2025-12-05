@@ -3,6 +3,7 @@ from pymongo import AsyncMongoClient
 
 from config import Config
 
+from .token_usages import TokenUsages
 from .voice_agent import VoiceAgent
 
 
@@ -12,6 +13,6 @@ async def init_db():
     database = default_client.get_default_database()
     await init_beanie(
         database=database,
-        document_models=[VoiceAgent],
+        document_models=[VoiceAgent, TokenUsages],
     )
     return default_client

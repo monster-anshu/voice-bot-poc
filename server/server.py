@@ -80,6 +80,7 @@ async def websocket_endpoint(websocket: WebSocket):
         id=call_data["call_id"],
         voice_agent=voice_agent,
         stream_id=call_data["stream_id"],
+        user_id=voice_agent.user_id,
     )
 
     serializer = AcefoneFrameSerializer(
@@ -120,7 +121,6 @@ args = parser.parse_args()
 
 
 async def main():
-
     if args.install_only:
         print("Install only done")
         torch.hub.load(repo_or_dir="snakers4/silero-vad", model="silero_vad", force_reload=True)
