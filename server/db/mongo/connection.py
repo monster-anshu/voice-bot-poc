@@ -5,6 +5,7 @@ from config import Config
 
 from .token_usages import TokenUsages
 from .voice_agent import VoiceAgent
+from .voice_agent_flow import VoiceAgentFlow
 
 
 async def init_db():
@@ -13,6 +14,6 @@ async def init_db():
     database = default_client.get_default_database()
     await init_beanie(
         database=database,
-        document_models=[VoiceAgent, TokenUsages],
+        document_models=[VoiceAgent, TokenUsages,VoiceAgentFlow],
     )
     return default_client

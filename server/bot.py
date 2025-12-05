@@ -133,7 +133,13 @@ class VoiceBotRunner:
                 enable_metrics=False,
                 enable_usage_metrics=True,
             ),
-            observers=[RTVIObserver(rtvi), UsagesObserver(frame=conversation_frame)],
+            observers=[
+                RTVIObserver(rtvi),
+                UsagesObserver(
+                    frame=conversation_frame,
+                    llm_context=context,
+                ),
+            ],
         )
 
         @transport.event_handler("on_client_connected")

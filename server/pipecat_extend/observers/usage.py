@@ -9,8 +9,11 @@ from pipecat.metrics.metrics import (
     TTSUsageMetricsData,
 )
 from pipecat.observers.base_observer import BaseObserver, FramePushed
+from pipecat.processors.aggregators.llm_context import LLMContext
 
 from db.mongo.token_usages import TokenUsages
+from db.mongo.voice_agent_flow import VoiceAgentFlow
+from factory.tools.factory import GetTaskType
 from pipecat_extend.frame.conversation import ConversationInfoFrame
 
 from .metrics import STTUsageMetricsData
@@ -22,6 +25,7 @@ class UsagesObserver(BaseObserver):
         *,
         name=None,
         frame: ConversationInfoFrame,
+        llm_context: LLMContext,
         **kwargs,
     ):
         super().__init__(name=name, **kwargs)
@@ -58,6 +62,26 @@ class UsagesObserver(BaseObserver):
             tts=self.tts_tokens,
         )
         self._is_end = False
+        self._llm_context = llm_context
+        self._conversation = frame
+
+    async def handle_stop(self):
+        self._is_end = True
+
+        self.stt_tokens.end = time.time()
+        self.stt_tokens.duration = round(self.stt_tokens.end - self.stt_tokens.start, 2)
+
+        logger.debug(f"TTS usages : {self.tts_tokens.__dict__}")
+        logger.debug(f"LLM usages : {self.llm_tokens.__dict__}")
+        logger.debug(f"STT Duration : {self.stt_tokens.__dict__}")
+        messages = self._llm_context.get_messages()
+        voice_agent_flow = VoiceAgentFlow(
+            llm_context=messages,
+            c_id=self._conversation.id,
+            u_id=self._conversation.user_id,
+        )
+        await voice_agent_flow.insert()
+        await self.usages.insert()
 
     async def on_push_frame(self, data: FramePushed):
         src = data.source
@@ -67,7 +91,6 @@ class UsagesObserver(BaseObserver):
         timestamp = data.timestamp
 
         if isinstance(frame, ConversationInfoFrame):
-            self._conversation_id = frame.id
             self._voice_agent = frame.voice_agent
             return
 
@@ -76,15 +99,7 @@ class UsagesObserver(BaseObserver):
             or isinstance(frame, CancelFrame)
             or isinstance(frame, StopFrame)
         ) and not self._is_end:
-            self._is_end = True
-
-            self.stt_tokens.end = time.time()
-            self.stt_tokens.duration = round(self.stt_tokens.end - self.stt_tokens.start, 2)
-
-            logger.debug(f"TTS usages : {self.tts_tokens.__dict__}")
-            logger.debug(f"LLM usages : {self.llm_tokens.__dict__}")
-            logger.debug(f"STT Duration : {self.stt_tokens.__dict__}")
-            await self.usages.insert()
+            await self.handle_stop()
             return
 
         if isinstance(frame, StartFrame) and not self.stt_tokens.start:
