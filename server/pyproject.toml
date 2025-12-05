@@ -12,6 +12,7 @@ dependencies = [
     "pipecatcloud",
     "redis>=7.1.0",
     "torch>=2.9.1",
+    "torchaudio>=2.9.1",
     "websockets>=15.0.1",
 ]
 
@@ -25,3 +26,6 @@ dev = [
 line-length = 100
 [tool.ruff.lint]
 select = ["I"]
+
+[tool.uv]
+compile-bytecode = true

@@ -1,0 +1,11 @@
+services:
+  fastapi:
+    image: agent_test
+    container_name: fastapi_app
+    ports:
+      - "3000:3000"
+    command: uv run server.py
+
+    # CPU limit for docker compose (local dev)
+    cpus: 1
+    mem_limit: 800m

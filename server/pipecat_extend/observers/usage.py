@@ -63,8 +63,8 @@ class UsagesObserver(BaseObserver):
         timestamp = data.timestamp
 
         if isinstance(frame, ConversationInfoFrame):
-            self._conversation_id = frame._conversation_id
-            self._voice_agent = frame._voice_agent
+            self._conversation_id = frame.id
+            self._voice_agent = frame.voice_agent
             return
 
         if isinstance(frame, EndFrame) and not self._is_end:

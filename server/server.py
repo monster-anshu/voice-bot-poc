@@ -1,7 +1,9 @@
+import argparse
 import asyncio
 import threading
 from contextlib import asynccontextmanager
 
+import torch
 import uvicorn
 from fastapi import FastAPI, WebSocket, status
 from fastapi.middleware.cors import CORSMiddleware
@@ -112,7 +114,18 @@ async def websocket_endpoint(websocket: WebSocket):
     )
 
 
+parser = argparse.ArgumentParser()
+parser.add_argument("--install-only", action="store_true")
+args = parser.parse_args()
+
+
 async def main():
+
+    if args.install_only:
+        print("Install only done")
+        torch.hub.load(repo_or_dir="snakers4/silero-vad", model="silero_vad", force_reload=True)
+        return
+
     tasks = []
     try:
         config = uvicorn.Config(app, host="0.0.0.0", port=3000)
