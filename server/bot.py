@@ -157,7 +157,8 @@ class VoiceBotRunner:
         @transcript.event_handler("on_transcript_update")
         async def handle_update(processor, frame):
             for message in frame.messages:
-                logger.info(f"{message.role}: {message.content}")
+                # logger.info(f"{message.role}: {message.content}")
+                pass
 
         runner = PipelineRunner(handle_sigint=False)
 
@@ -190,6 +191,11 @@ async def bot(runner_args: SmallWebRTCRunnerArguments):
         model="gpt-4.1-nano",
     )
 
+    openrouter_llm = VoiceAgent.LLMConfig(
+        provider="openrouter",
+        model="amazon/nova-2-lite-v1:free",
+    )
+
     # STT
     sarvam_sst = VoiceAgent.STTConfig(
         provider="sarvam",
@@ -204,7 +210,7 @@ async def bot(runner_args: SmallWebRTCRunnerArguments):
     voice_agent = VoiceAgent(
         tools=[],
         stt=elevenlabs_stt,
-        llm=openai_llm,
+        llm=openrouter_llm,
         tts=murf_tts,
         pre_def_func=VoiceAgent.PreDefinedFunctionConfig(
             end_call=True,

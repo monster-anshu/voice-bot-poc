@@ -10,10 +10,11 @@ from pipecat.metrics.metrics import (
 )
 from pipecat.observers.base_observer import BaseObserver, FramePushed
 from pipecat.processors.aggregators.llm_context import LLMContext
+from pipecat.services.llm_service import LLMService
+from pipecat.services.tts_service import TTSService
 
 from db.mongo.token_usages import TokenUsages
 from db.mongo.voice_agent_flow import VoiceAgentFlow
-from factory.tools.factory import GetTaskType
 from pipecat_extend.frame.conversation import ConversationInfoFrame
 
 from .metrics import STTUsageMetricsData
@@ -53,7 +54,6 @@ class UsagesObserver(BaseObserver):
             end=0,
             start=0,
         )
-
         self.usages = TokenUsages(
             c_id=frame.id,
             u_id=frame.user_id,
@@ -90,40 +90,33 @@ class UsagesObserver(BaseObserver):
         direction = data.direction
         timestamp = data.timestamp
 
-        if isinstance(frame, ConversationInfoFrame):
-            self._voice_agent = frame.voice_agent
-            return
+        match frame:
+            case ConversationInfoFrame():
+                self._voice_agent = frame.voice_agent
 
-        if (
-            isinstance(frame, EndFrame)
-            or isinstance(frame, CancelFrame)
-            or isinstance(frame, StopFrame)
-        ) and not self._is_end:
-            await self.handle_stop()
-            return
+            case EndFrame() | CancelFrame() | StopFrame() if not self._is_end:
+                await self.handle_stop()
 
-        if isinstance(frame, StartFrame) and not self.stt_tokens.start:
-            self.stt_tokens.start = time.time()
-            return
+            case StartFrame() if not self.stt_tokens.start:
+                self.stt_tokens.start = time.time()
 
-        if not isinstance(frame, MetricsFrame):
-            return
+            case MetricsFrame():
+                for usage in frame.data:
+                    self.sum_usages(usage, data)
 
-        for usage in frame.data:
-            self.sum_usages(usage)
+    def sum_usages(self, usage: MetricsData, data: FramePushed):
+        match usage:
+            case LLMUsageMetricsData() if isinstance(data.source, LLMService):
+                token_usages = usage.value
+                token_tracker = self.llm_tokens.value
+                token_tracker.prompt_tokens += token_usages.prompt_tokens or 0
+                token_tracker.completion_tokens += token_usages.completion_tokens or 0
+                token_tracker.total_tokens += token_usages.total_tokens or 0
+                token_tracker.cache_read_input_tokens += token_usages.cache_read_input_tokens or 0
+                token_tracker.reasoning_tokens += token_usages.reasoning_tokens or 0
+                token_tracker.cache_creation_input_tokens += (
+                    token_usages.cache_creation_input_tokens or 0
+                )
 
-    def sum_usages(self, usage: MetricsData):
-        if isinstance(usage, LLMUsageMetricsData):
-            token_tracker = self.llm_tokens.value
-            token_usages = usage.value
-            token_tracker.prompt_tokens += token_usages.prompt_tokens or 0
-            token_tracker.completion_tokens += token_usages.completion_tokens or 0
-            token_tracker.total_tokens += token_usages.total_tokens or 0
-            token_tracker.cache_read_input_tokens += token_usages.cache_read_input_tokens or 0
-            token_tracker.reasoning_tokens += token_usages.reasoning_tokens or 0
-            token_tracker.cache_creation_input_tokens += (
-                token_usages.cache_creation_input_tokens or 0
-            )
-
-        if isinstance(usage, TTSUsageMetricsData):
-            self.tts_tokens.value += usage.value
+            case TTSUsageMetricsData() if isinstance(data.source, TTSService):
+                self.tts_tokens.value += usage.value

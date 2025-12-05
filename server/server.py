@@ -63,13 +63,18 @@ voice_agent_service = VoiceAgentService()
 voice_agent_runner = VoiceBotRunner()
 
 
-@app.websocket("/ws")
-async def websocket_endpoint(websocket: WebSocket):
-    voice_agent = await voice_agent_service.getById()
+@app.websocket("/ws/{voice_agent_id}")
+async def websocket_endpoint(websocket: WebSocket, voice_agent_id: str):
+    if not voice_agent_id:
+        await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
+        logger.info("Webhook connection rejected voice_agent_id is not passed")
+        return
+
+    voice_agent = await voice_agent_service.getById(id=voice_agent_id)
 
     if voice_agent is None:
         await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
-        logger.info("Webhook connection rejected")
+        logger.info("Webhook connection rejected voice_agent not found")
         return
 
     await websocket.accept()

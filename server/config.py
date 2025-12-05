@@ -13,6 +13,7 @@ class Config:
     GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY")
     OPEN_AI_KEY = os.getenv("OPEN_AI_KEY")
     MURF_API_KEY = os.getenv("MURF_API_KEY")
+    OPEN_ROUTER_API_KEY = os.getenv("OPEN_ROUTER_API_KEY")
 
     # Redis
     REDIS_CACHE_HOST = os.getenv("REDIS_CACHE_HOST")
@@ -31,6 +32,7 @@ if __name__ == "__main__":
     print("DEEPGRAM_API_KEY:", Config.DEEPGRAM_API_KEY)
     print("GOOGLE_API_KEY:", Config.GOOGLE_API_KEY)
     print("MURF_API_KEY:", Config.MURF_API_KEY)
+    print("OPEN_ROUTER_API_KEY:", Config.OPEN_ROUTER_API_KEY)
 
     print("REDIS_CACHE_HOST:", Config.REDIS_CACHE_HOST)
     print("REDIS_CACHE_PORT:", Config.REDIS_CACHE_PORT)

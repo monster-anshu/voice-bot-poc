@@ -2907,7 +2907,7 @@ requires-dist = [
     { name = "httpx", specifier = ">=0.28.1" },
     { name = "langchain", extras = ["google-genai"], specifier = ">=1.0.8" },
     { name = "langchain-community", specifier = ">=0.4.1" },
-    { name = "pipecat-ai", extras = ["azure", "cartesia", "deepgram", "elevenlabs", "google", "local-smart-turn-v3", "openai", "runner", "sarvam", "silero", "webrtc", "websocket"], specifier = ">=0.0.96" },
+    { name = "pipecat-ai", extras = ["azure", "cartesia", "deepgram", "elevenlabs", "google", "local-smart-turn-v3", "openai", "openrouter", "runner", "sarvam", "silero", "webrtc", "websocket"], specifier = ">=0.0.96" },
     { name = "pipecatcloud" },
     { name = "redis", specifier = ">=7.1.0" },
     { name = "torch", specifier = ">=2.9.1" },
