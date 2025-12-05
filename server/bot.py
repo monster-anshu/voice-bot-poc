@@ -16,7 +16,7 @@ from pipecat.processors.aggregators.llm_response_universal import LLMContextAggr
 from pipecat.processors.filters.stt_mute_filter import STTMuteConfig, STTMuteFilter, STTMuteStrategy
 from pipecat.processors.frameworks.rtvi import RTVIObserver, RTVIProcessor
 from pipecat.processors.transcript_processor import TranscriptProcessor
-from pipecat.runner.types import RunnerArguments
+from pipecat.runner.types import SmallWebRTCRunnerArguments
 from pipecat.transports.base_transport import BaseTransport, TransportParams
 from pipecat.transports.smallwebrtc.transport import SmallWebRTCTransport
 
@@ -28,15 +28,10 @@ from factory.llm import create_llm_service
 from factory.stt import create_stt_service
 from factory.tools.factory import create_tools
 from factory.tts import create_tts_service
+from pipecat_extend.frame.conversation import ConversationInfoFrame
+from pipecat_extend.observers.usage import UsagesObserver
 
 # from processor.langchain import LangchainProcessor
-
-
-@dataclass
-class ConversationInfo:
-    id: str
-    streamId: str
-    agent_id: str
 
 
 class VoiceBotRunner:
@@ -46,10 +41,11 @@ class VoiceBotRunner:
     async def run_bot(
         self,
         transport: BaseTransport,
-        agent_config: VoiceAgent,
+        conversation_frame: ConversationInfoFrame,
     ):
         """Main bot logic."""
         logger.info("Starting bot")
+        agent_config = conversation_frame.voice_agent
         agent_config.llm.system_prompt = "You are a helpfull voice agent."
 
         # redis_config_for_bot = await redisClient.hgetall("voice_bot_config")
@@ -113,7 +109,7 @@ class VoiceBotRunner:
         )
 
         rtvi = RTVIProcessor()
-        
+
         # Pipeline - assembled from reusable components
         pipeline = Pipeline(
             [
@@ -135,9 +131,9 @@ class VoiceBotRunner:
             pipeline,
             params=PipelineParams(
                 enable_metrics=False,
-                enable_usage_metrics=False,
+                enable_usage_metrics=True,
             ),
-            observers=[RTVIObserver(rtvi), UserBotLatencyLogObserver(), LLMLogObserver()],
+            observers=[RTVIObserver(rtvi), UsagesObserver(frame=conversation_frame)],
         )
 
         @transport.event_handler("on_client_connected")
@@ -159,10 +155,11 @@ class VoiceBotRunner:
 
         runner = PipelineRunner(handle_sigint=False)
 
+        await task.queue_frame(conversation_frame)
         await runner.run(task)
 
 
-async def bot(runner_args: RunnerArguments):
+async def bot(runner_args: SmallWebRTCRunnerArguments):
     """Main bot entry point."""
     await init_db()
     voice_agent_runner = VoiceBotRunner()
@@ -200,12 +197,18 @@ async def bot(runner_args: RunnerArguments):
 
     voice_agent = VoiceAgent(
         tools=[],
-        stt=sarvam_sst,
+        stt=elevenlabs_stt,
         llm=openai_llm,
         tts=murf_tts,
         pre_def_func=VoiceAgent.PreDefinedFunctionConfig(
             end_call=True,
         ),
+    )
+
+    conversation_frame = ConversationInfoFrame(
+        id="TEST",
+        voice_agent=voice_agent,
+        stream_id="TEST_STREAM",
     )
 
     transport = SmallWebRTCTransport(
@@ -224,10 +227,11 @@ async def bot(runner_args: RunnerArguments):
         ),
         webrtc_connection=runner_args.webrtc_connection,
     )
-
+    logger.remove()  # Remove default handler
+    logger.add(sys.stderr, level="INFO")
     await voice_agent_runner.run_bot(
         transport=transport,
-        agent_config=voice_agent,
+        conversation_frame=conversation_frame,
     )
 
 

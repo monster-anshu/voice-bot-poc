@@ -1,0 +1,22 @@
+from dataclasses import dataclass
+
+from pipecat.frames.frames import SystemFrame
+
+from db.mongo.voice_agent import VoiceAgent
+
+
+@dataclass
+class ConversationInfoFrame(SystemFrame):
+    id: str
+
+    def __init__(
+        self,
+        id: str,
+        voice_agent: VoiceAgent,
+        stream_id: str,
+    ):
+        self.name = "ConversationInfo"
+        self.__post_init__()
+        self.id = id
+        self.voice_agent = voice_agent
+        self.stream_id = stream_id

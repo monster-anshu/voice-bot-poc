@@ -12,9 +12,10 @@ from pipecat.audio.turn.smart_turn.local_smart_turn_v3 import LocalSmartTurnAnal
 from pipecat.audio.vad.silero import SileroVADAnalyzer, VADParams
 from pipecat.transports.websocket.fastapi import FastAPIWebsocketParams, FastAPIWebsocketTransport
 
-from bot import ConversationInfo, VoiceBotRunner
+from bot import VoiceBotRunner
 from db.mongo.connection import init_db
 from db.redis import redisClient
+from pipecat_extend.frame.conversation import ConversationInfoFrame
 from serializers.acefone import AcefoneFrameSerializer
 from serializers.utils import parse_telephony_websocket
 from services.voice_agent import VoiceAgentService
@@ -73,16 +74,16 @@ async def websocket_endpoint(websocket: WebSocket):
     transport_type, call_data = await parse_telephony_websocket(websocket)
     logger.info("WebSocket connection accepted")
 
-    info = ConversationInfo(
+    conversation_frame = ConversationInfoFrame(
         id=call_data["call_id"],
-        streamId=call_data["stream_id"],
-        agent_id=voice_agent.id,
+        voice_agent=voice_agent,
+        stream_id=call_data["stream_id"],
     )
 
     serializer = AcefoneFrameSerializer(
         params=AcefoneFrameSerializer.InputParams(
-            call_id=info.id,
-            stream_sid=info.streamId,
+            call_id=conversation_frame.id,
+            stream_sid=conversation_frame.stream_id,
             auto_hang_up=True,
         )
     )
@@ -107,7 +108,7 @@ async def websocket_endpoint(websocket: WebSocket):
 
     await voice_agent_runner.run_bot(
         transport=transport,
-        agent_config=voice_agent,
+        conversation_frame=conversation_frame,
     )
 
 

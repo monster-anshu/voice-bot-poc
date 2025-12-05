@@ -7,7 +7,7 @@ class VoiceAgentService:
     async def getById(self, id: str = None):
         # TODO: only for development
         agent = await VoiceAgent.find_one(
-            VoiceAgent.llm.provider == "google",
+            VoiceAgent.llm.provider == "openai",
         )
         if agent:
             return agent
