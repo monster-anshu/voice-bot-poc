@@ -11,33 +11,14 @@ from pipecat_extend.frame.conversation import ConversationInfoFrame
 from pipecat_extend.transports.types import ZeroMqRunnerArguments
 from services.voice_agent import VoiceAgentService
 
-# Remove default stderr logger
-logger.remove()
 
-# Add file-based logging
-logger.add(
-    "worker.log",
-    # rotation="10 MB",        # rotate after 10MB
-    # retention="7 days",      # keep logs for 7 days
-    # compression="zip",       # compress old logs
-    # enqueue=False,            # thread/process safe
-    backtrace=True,  # show full error trace
-    diagnose=True,  # show variable values
-)
-
-
-async def main():
+async def worker_main_async(socket_path, voice_agent_id, call_id, stream_id):
     try:
-        socket_path = sys.argv[1]
-        voice_agent_id = sys.argv[2]
-        call_id = sys.argv[3]
-        stream_id = sys.argv[4]
-
         logger.info(f"Socket path {socket_path}")
         logger.info(f"voice_agent_id {voice_agent_id}")
         logger.info(f"call_id {call_id}")
         logger.info(f"stream_id {stream_id}")
-        
+
         ctx = zmq.asyncio.Context()
         socket = ctx.socket(zmq.PAIR)
         socket.bind(f"ipc://{socket_path}")
@@ -65,5 +46,9 @@ async def main():
         logger.exception("worker error", err)
 
 
+def worker_main(socket_path, voice_agent_id, call_id, stream_id):
+    asyncio.run(worker_main_async(socket_path, voice_agent_id, call_id, stream_id))
+
+
 if __name__ == "__main__":
-    asyncio.run(main())
+    worker_main()

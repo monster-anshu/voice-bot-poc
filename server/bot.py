@@ -147,9 +147,9 @@ class VoiceBotRunner:
         # Tools
         user_tools = create_tools(get_task=get_task)
         standard_tools = []
-        for tool in user_tools:
-            llm_service.register_function(tool.name, tool.call)
-            standard_tools.append(tool.schema)
+        # for tool in user_tools:
+        #     llm_service.register_function(tool.name, tool.call)
+        #     standard_tools.append(tool.schema)
 
         tools = ToolsSchema(standard_tools=standard_tools)
 

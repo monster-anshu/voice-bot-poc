@@ -1,16 +1,17 @@
 import argparse
 import asyncio
+import multiprocessing
 import threading
 import uuid
 from contextlib import asynccontextmanager
 
-import torch
 import uvicorn
 import zmq
 import zmq.asyncio
 from fastapi import FastAPI, WebSocket, status
 from fastapi.middleware.cors import CORSMiddleware
 from loguru import logger
+from starlette.websockets import WebSocketState
 
 # pipecat
 from bot import VoiceBotRunner
@@ -18,6 +19,7 @@ from db.mongo.connection import init_db
 from db.redis import redisClient
 from serializers.utils import parse_telephony_websocket
 from services.voice_agent import VoiceAgentService
+from worker import worker_main
 
 background_loop = None
 
@@ -31,7 +33,8 @@ def start_event_loop():
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Load the ML model
+    # IMPORTANT: forkserver must be set before all multiprocessing
+    multiprocessing.set_start_method("forkserver", force=True)
     thread = threading.Thread(target=start_event_loop, daemon=True)
     thread.start()
     pong = await redisClient.ping()
@@ -79,14 +82,18 @@ async def websocket_endpoint(websocket: WebSocket, voice_agent_id: str):
 
     socket_path = f"/tmp/worker-{uuid.uuid4()}.sock"
 
-    proc = await asyncio.create_subprocess_exec(
-        "python",
-        "worker.py",
-        socket_path,
-        voice_agent_id,
-        call_data["call_id"],
-        call_data["stream_id"],
+    # 🌟 SUPER FAST WORKER START
+    proc = multiprocessing.Process(
+        target=worker_main,
+        args=(
+            socket_path,
+            voice_agent_id,
+            call_data["call_id"],
+            call_data["stream_id"],
+        ),
+        daemon=True,
     )
+    proc.start()  # <-- FAST (5–10ms)
 
     # ZMQ socket (PAIR)
     zmq_sock = zmq_ctx.socket(zmq.PAIR)
@@ -108,15 +115,15 @@ async def websocket_endpoint(websocket: WebSocket, voice_agent_id: str):
             logger.error(f"worker_to_websocket error: {e}")
 
     async def monitor_worker():
-        exit_code = await proc.wait()
-        logger.error(f"Worker exited with code {exit_code}")
-        return exit_code
+        while proc.is_alive():
+            await asyncio.sleep(0.1)
+        return proc.exitcode
 
     # Start all tasks FIRST
     tasks = [
         asyncio.create_task(websocket_to_worker()),
         asyncio.create_task(worker_to_websocket()),
-        asyncio.create_task(monitor_worker())
+        asyncio.create_task(monitor_worker()),
     ]
 
     # Wait until *any* task finishes
@@ -126,15 +133,15 @@ async def websocket_endpoint(websocket: WebSocket, voice_agent_id: str):
     for task in pending:
         task.cancel()
 
-    # Cleanup
     try:
-        if proc.returncode is None:
+        if proc.is_alive():
             proc.terminate()
     except Exception:
         pass
 
     zmq_sock.close()
-    await websocket.close()
+    if websocket.client_state == WebSocketState.CONNECTED:
+        await websocket.close()
 
 
 parser = argparse.ArgumentParser()
@@ -143,11 +150,6 @@ args = parser.parse_args()
 
 
 async def main():
-    if args.install_only:
-        print("Install only done")
-        torch.hub.load(repo_or_dir="snakers4/silero-vad", model="silero_vad", force_reload=True)
-        return
-
     tasks = []
     try:
         config = uvicorn.Config(app, host="0.0.0.0", port=3000)
