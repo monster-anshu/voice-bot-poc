@@ -1,6 +1,3 @@
-import asyncio
-import threading
-
 from loguru import logger
 from pipecat.adapters.schemas.tools_schema import ToolsSchema
 from pipecat.audio.turn.smart_turn.local_smart_turn_v3 import LocalSmartTurnAnalyzerV3
@@ -35,6 +32,8 @@ from factory.tools.static_tools import SYSTEM_PROMPT
 from factory.tts import create_tts_service
 from pipecat_extend.frame.conversation import ConversationInfoFrame
 from pipecat_extend.observers.usage import UsagesObserver
+from pipecat_extend.transports.types import ZeroMqRunnerArguments
+from pipecat_extend.transports.zeromq import ZeroMqParams, ZeroMqTransport
 from serializers.acefone import AcefoneFrameSerializer
 
 # from processor.langchain import LangchainProcessor
@@ -84,6 +83,25 @@ class VoiceBotRunner:
                         vad_analyzer=self.vad_analyzer,
                     ),
                     webrtc_connection=runner_args.webrtc_connection,
+                )
+
+            case ZeroMqRunnerArguments():
+                serializer = AcefoneFrameSerializer(
+                    params=AcefoneFrameSerializer.InputParams(
+                        call_id=conversation_frame.id,
+                        stream_sid=conversation_frame.stream_id,
+                        auto_hang_up=True,
+                    ),
+                )
+                transport = ZeroMqTransport(
+                    socket=runner_args.socket,
+                    params=ZeroMqParams(
+                        audio_in_enabled=True,
+                        audio_out_enabled=True,
+                        serializer=serializer,
+                        turn_analyzer=self.turn_analyzer,
+                        vad_analyzer=self.vad_analyzer,
+                    ),
                 )
 
         if not transport:

@@ -1,21 +1,21 @@
 import argparse
 import asyncio
 import threading
+import uuid
 from contextlib import asynccontextmanager
 
 import torch
 import uvicorn
+import zmq
+import zmq.asyncio
 from fastapi import FastAPI, WebSocket, status
 from fastapi.middleware.cors import CORSMiddleware
 from loguru import logger
 
 # pipecat
-from pipecat.runner.types import WebSocketRunnerArguments
-
 from bot import VoiceBotRunner
 from db.mongo.connection import init_db
 from db.redis import redisClient
-from pipecat_extend.frame.conversation import ConversationInfoFrame
 from serializers.utils import parse_telephony_websocket
 from services.voice_agent import VoiceAgentService
 
@@ -59,38 +59,82 @@ app.add_middleware(
 voice_agent_service = VoiceAgentService()
 voice_agent_runner = VoiceBotRunner()
 
+zmq_ctx = zmq.asyncio.Context()
+
 
 @app.websocket("/ws/{voice_agent_id}")
 async def websocket_endpoint(websocket: WebSocket, voice_agent_id: str):
     if not voice_agent_id:
         await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
-        logger.info("Webhook connection rejected voice_agent_id is not passed")
         return
 
     voice_agent = await voice_agent_service.getById(id=voice_agent_id)
-
     if voice_agent is None:
         await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
-        logger.info("Webhook connection rejected voice_agent not found")
         return
 
     await websocket.accept()
+
     transport_type, call_data = await parse_telephony_websocket(websocket)
-    logger.info("WebSocket connection accepted")
 
-    conversation_frame = ConversationInfoFrame(
-        id=call_data["call_id"],
-        voice_agent=voice_agent,
-        stream_id=call_data["stream_id"],
-        user_id=voice_agent.user_id,
+    socket_path = f"/tmp/worker-{uuid.uuid4()}.sock"
+
+    proc = await asyncio.create_subprocess_exec(
+        "python",
+        "worker.py",
+        socket_path,
+        voice_agent_id,
+        call_data["call_id"],
+        call_data["stream_id"],
     )
 
-    runner_args = WebSocketRunnerArguments(websocket)
+    # ZMQ socket (PAIR)
+    zmq_sock = zmq_ctx.socket(zmq.PAIR)
+    zmq_sock.connect(f"ipc://{socket_path}")
 
-    await voice_agent_runner.run_bot(
-        runner_args=runner_args,
-        conversation_frame=conversation_frame,
-    )
+    async def websocket_to_worker():
+        try:
+            async for msg in websocket.iter_text():
+                await zmq_sock.send_string(msg)
+        except Exception as e:
+            logger.error(f"websocket_to_worker error: {e}")
+
+    async def worker_to_websocket():
+        try:
+            while True:
+                msg = await zmq_sock.recv_string()
+                await websocket.send_text(msg)
+        except Exception as e:
+            logger.error(f"worker_to_websocket error: {e}")
+
+    async def monitor_worker():
+        exit_code = await proc.wait()
+        logger.error(f"Worker exited with code {exit_code}")
+        return exit_code
+
+    # Start all tasks FIRST
+    tasks = [
+        asyncio.create_task(websocket_to_worker()),
+        asyncio.create_task(worker_to_websocket()),
+        asyncio.create_task(monitor_worker())
+    ]
+
+    # Wait until *any* task finishes
+    done, pending = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+
+    # Something ended: worker died OR websocket closed OR zmq error
+    for task in pending:
+        task.cancel()
+
+    # Cleanup
+    try:
+        if proc.returncode is None:
+            proc.terminate()
+    except Exception:
+        pass
+
+    zmq_sock.close()
+    await websocket.close()
 
 
 parser = argparse.ArgumentParser()
