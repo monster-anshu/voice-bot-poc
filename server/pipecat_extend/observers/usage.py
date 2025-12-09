@@ -9,12 +9,14 @@ from pipecat.metrics.metrics import (
     TTSUsageMetricsData,
 )
 from pipecat.observers.base_observer import BaseObserver, FramePushed
+from pipecat.pipeline.pipeline import Pipeline
 from pipecat.processors.aggregators.llm_context import LLMContext
 from pipecat.services.llm_service import LLMService
 from pipecat.services.tts_service import TTSService
 
 from db.mongo.token_usages import TokenUsages
 from db.mongo.voice_agent_flow import VoiceAgentFlow
+from pipecat_extend.frame.context import StructureContextUpdateFrame
 from pipecat_extend.frame.conversation import ConversationInfoFrame
 
 from .metrics import STTUsageMetricsData
@@ -64,6 +66,7 @@ class UsagesObserver(BaseObserver):
         self._is_end = False
         self._llm_context = llm_context
         self._conversation = frame
+        self._structured_context = dict()
 
     async def handle_stop(self):
         self._is_end = True
@@ -83,6 +86,9 @@ class UsagesObserver(BaseObserver):
         await self.usages.insert()
         await voice_agent_flow.insert()
 
+    async def update_context(self, frame: StructureContextUpdateFrame):
+        print(frame.__dict__)
+
     async def on_push_frame(self, data: FramePushed):
         src = data.source
         dst = data.destination
@@ -99,6 +105,9 @@ class UsagesObserver(BaseObserver):
 
             case StartFrame() if not self.stt_tokens.start:
                 self.stt_tokens.start = time.time()
+
+            case StructureContextUpdateFrame() if isinstance(src, Pipeline):
+                await self.update_context(frame)
 
             case MetricsFrame():
                 for usage in frame.data:

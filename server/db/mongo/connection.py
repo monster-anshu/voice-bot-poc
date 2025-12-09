@@ -14,6 +14,6 @@ async def init_db():
     database = default_client.get_default_database()
     await init_beanie(
         database=database,
-        document_models=[VoiceAgent, TokenUsages,VoiceAgentFlow],
+        document_models=[VoiceAgent, TokenUsages, VoiceAgentFlow],
     )
     return default_client

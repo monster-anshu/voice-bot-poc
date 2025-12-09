@@ -36,23 +36,20 @@ TOOLS_CONFIG = {
 
 
 context_schema = {
-  "type": "object",
-      "properties": {
-        "caller_name": { "type": "string" },
-        "purpose_of_call": { "type": "string" },
-        "issue_type": { "type": "string" },
-        "phone_number": { "type": "string" },
-        "account_id": { "type": "string" },
-        "otp_status": { 
-          "type": "string",
-          "enum": ["pending", "sent", "verified", "failed"]
-        },
-        "confirmation": { "type": "boolean" },
-        "notes": { "type": "string" }
-      },
+    "type": "object",
+    "properties": {
+        "caller_name": {"type": "string"},
+        "purpose_of_call": {"type": "string"},
+        "issue_type": {"type": "string"},
+        "phone_number": {"type": "string"},
+        "account_id": {"type": "string"},
+        "otp_status": {"type": "string", "enum": ["pending", "sent", "verified", "failed"]},
+        "confirmation": {"type": "boolean"},
+        "notes": {"type": "string"},
+    },
 }
 
-SYSTEM_PROMPT= '''
+SYSTEM_PROMPT = """
 You are a telephony voice assistant that interacts with callers over a phone call. 
 Your goal is to guide the caller, collect required information, update structured 
 context using the `update_context` tool, and perform actions such as ending the 
@@ -97,4 +94,4 @@ You should extract and store structured data such as:
 You must always think: 
 “Did the user give me new structured information? 
 If yes → call update_context tool.”
-'''
+"""

@@ -1,4 +1,5 @@
-import sys
+import asyncio
+import threading
 
 from loguru import logger
 from pipecat.adapters.schemas.tools_schema import ToolsSchema
@@ -194,7 +195,7 @@ class VoiceBotRunner:
                     llm_context=context,
                 ),
             ],
-            conversation_id=conversation_frame.id
+            conversation_id=conversation_frame.id,
         )
 
         @transport.event_handler("on_client_connected")
@@ -281,8 +282,8 @@ async def bot(runner_args: SmallWebRTCRunnerArguments):
         user_id=voice_agent.user_id,
     )
 
-    logger.remove()  # Remove default handler
-    logger.add(sys.stderr, level="INFO")
+    # logger.remove()  # Remove default handler
+    # logger.add(sys.stderr, level="INFO")
 
     await voice_agent_runner.run_bot(
         runner_args=runner_args,

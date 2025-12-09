@@ -9,12 +9,14 @@ def create_tools(
     get_task: GetTaskType,
 ):
     tools: list[Tool] = []
-    hangup_tool = HangupTool( name="hangup_call", description="Hang up the active call.", get_task=get_task )
+    hangup_tool = HangupTool(
+        name="hangup_call", description="Hang up the active call.", get_task=get_task
+    )
     context_tool = ContextUpdateTool(
         name="update_context",
         description="All context updates for this turn MUST be included in this single object.",
         get_task=get_task,
-        input_params=context_schema
+        input_params=context_schema,
     )
 
     tools.append(hangup_tool)

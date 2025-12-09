@@ -3,9 +3,9 @@ from typing import Any, Dict
 from pipecat.services.llm_service import FunctionCallParams
 from pydantic import BaseModel
 
-from .types import GetTaskType, Tool
+from pipecat_extend.frame.context import StructureContextUpdateFrame
 
-context_data = dict()
+from .types import GetTaskType, Tool
 
 
 class ContextUpdateTool(Tool):
@@ -28,15 +28,9 @@ class ContextUpdateTool(Tool):
         )
 
     async def call(self, params: FunctionCallParams):
-        conversation_id = self.get_task()._conversation_id
         updates = params.arguments
+        frame = StructureContextUpdateFrame(updates)
+        task = self.get_task()
+        await task.queue_frame(frame)
 
-        # Initialize context if not exists
-        if conversation_id not in context_data:
-            context_data[conversation_id] = {}
-
-        # Apply updates
-        context_data[conversation_id].update(updates)
-
-        print(context_data)
         await params.result_callback({"sucess": True})
