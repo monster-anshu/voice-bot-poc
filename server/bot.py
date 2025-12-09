@@ -30,6 +30,7 @@ from db.mongo.voice_agent import VoiceAgent
 from factory.llm import create_llm_service
 from factory.stt import create_stt_service
 from factory.tools.factory import create_tools
+from factory.tools.static_tools import SYSTEM_PROMPT
 from factory.tts import create_tts_service
 from pipecat_extend.frame.conversation import ConversationInfoFrame
 from pipecat_extend.observers.usage import UsagesObserver
@@ -99,7 +100,7 @@ class VoiceBotRunner:
         """Main bot logic."""
         logger.info("Starting bot")
         agent_config = conversation_frame.voice_agent
-        agent_config.llm.system_prompt = "You are a helpfull voice agent."
+        agent_config.llm.system_prompt = SYSTEM_PROMPT
 
         # redis_config_for_bot = await redisClient.hgetall("voice_bot_config")
         # bot_config = BotConfig(**redis_config_for_bot)
@@ -193,6 +194,7 @@ class VoiceBotRunner:
                     llm_context=context,
                 ),
             ],
+            conversation_id=conversation_frame.id
         )
 
         @transport.event_handler("on_client_connected")
