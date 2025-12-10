@@ -1,5 +1,6 @@
 from loguru import logger
 from pipecat.adapters.schemas.tools_schema import ToolsSchema
+from pipecat.audio.mixers.soundfile_mixer import SoundfileMixer
 from pipecat.audio.turn.smart_turn.local_smart_turn_v3 import LocalSmartTurnAnalyzerV3
 from pipecat.audio.vad.silero import SileroVADAnalyzer, VADParams
 from pipecat.frames.frames import LLMRunFrame
@@ -36,8 +37,6 @@ from pipecat_extend.transports.types import ZeroMqRunnerArguments
 from pipecat_extend.transports.zeromq import ZeroMqParams, ZeroMqTransport
 from serializers.acefone import AcefoneFrameSerializer
 
-# from processor.langchain import LangchainProcessor
-
 
 class VoiceBotRunner:
     def __init__(self):
@@ -50,6 +49,12 @@ class VoiceBotRunner:
         conversation_frame: ConversationInfoFrame,
     ):
         transport = None  # initialize upfront
+
+        audio_out_mixer = SoundfileMixer(
+            sound_files={"sound": "output.wav"},
+            default_sound="sound",
+            volume=1,
+        )
 
         match runner_args:
             case WebSocketRunnerArguments():
@@ -69,6 +74,7 @@ class VoiceBotRunner:
                         serializer=serializer,
                         turn_analyzer=self.turn_analyzer,
                         vad_analyzer=self.vad_analyzer,
+                        audio_out_mixer=audio_out_mixer,
                     ),
                 )
 
@@ -81,6 +87,7 @@ class VoiceBotRunner:
                         video_out_enabled=False,
                         turn_analyzer=self.turn_analyzer,
                         vad_analyzer=self.vad_analyzer,
+                        audio_out_mixer=audio_out_mixer,
                     ),
                     webrtc_connection=runner_args.webrtc_connection,
                 )
@@ -101,6 +108,7 @@ class VoiceBotRunner:
                         serializer=serializer,
                         turn_analyzer=self.turn_analyzer,
                         vad_analyzer=self.vad_analyzer,
+                        audio_out_mixer=audio_out_mixer,
                     ),
                 )
 
@@ -147,9 +155,9 @@ class VoiceBotRunner:
         # Tools
         user_tools = create_tools(get_task=get_task)
         standard_tools = []
-        # for tool in user_tools:
-        #     llm_service.register_function(tool.name, tool.call)
-        #     standard_tools.append(tool.schema)
+        for tool in user_tools:
+            llm_service.register_function(tool.name, tool.call)
+            standard_tools.append(tool.schema)
 
         tools = ToolsSchema(standard_tools=standard_tools)
 
@@ -192,7 +200,7 @@ class VoiceBotRunner:
                 transcript.user(),
                 stt_mute_processor,
                 context_aggregator.user(),
-                llm_service,
+                # llm_service,
                 tts_service,
                 transport.output(),
                 transcript.assistant(),

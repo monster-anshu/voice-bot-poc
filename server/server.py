@@ -11,12 +11,14 @@ import zmq.asyncio
 from fastapi import FastAPI, WebSocket, status
 from fastapi.middleware.cors import CORSMiddleware
 from loguru import logger
+from pipecat.runner.types import WebSocketRunnerArguments
 from starlette.websockets import WebSocketState
 
 # pipecat
 from bot import VoiceBotRunner
 from db.mongo.connection import init_db
 from db.redis import redisClient
+from pipecat_extend.frame.conversation import ConversationInfoFrame
 from serializers.utils import parse_telephony_websocket
 from services.voice_agent import VoiceAgentService
 from worker import worker_main
@@ -80,20 +82,29 @@ async def websocket_endpoint(websocket: WebSocket, voice_agent_id: str):
 
     transport_type, call_data = await parse_telephony_websocket(websocket)
 
+    conversation_frame = ConversationInfoFrame(
+        id=call_data["call_id"],
+        voice_agent=voice_agent,
+        stream_id=call_data["stream_id"],
+        user_id=voice_agent.user_id,
+    )
+
+    # runner_args = WebSocketRunnerArguments(websocket=websocket)
+    # await voice_agent_runner.run_bot(runner_args, conversation_frame)
+    # return
+
     socket_path = f"/tmp/worker-{uuid.uuid4()}.sock"
 
-    # 🌟 SUPER FAST WORKER START
     proc = multiprocessing.Process(
         target=worker_main,
         args=(
             socket_path,
-            voice_agent_id,
-            call_data["call_id"],
-            call_data["stream_id"],
+            conversation_frame,
+            voice_agent,
         ),
         daemon=True,
     )
-    proc.start()  # <-- FAST (5–10ms)
+    proc.start()
 
     # ZMQ socket (PAIR)
     zmq_sock = zmq_ctx.socket(zmq.PAIR)
