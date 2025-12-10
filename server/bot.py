@@ -127,11 +127,6 @@ class VoiceBotRunner:
         """Main bot logic."""
         logger.info("Starting bot")
         agent_config = conversation_frame.voice_agent
-        agent_config.llm.system_prompt = SYSTEM_PROMPT
-
-        # redis_config_for_bot = await redisClient.hgetall("voice_bot_config")
-        # bot_config = BotConfig(**redis_config_for_bot)
-        # bot_config.system_prompt = "You are a voice bot"
 
         # Speech-to-Text service
         stt_service = create_stt_service(config=agent_config.stt)
