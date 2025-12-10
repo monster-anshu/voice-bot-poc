@@ -89,9 +89,9 @@ async def websocket_endpoint(websocket: WebSocket, voice_agent_id: str):
         user_id=voice_agent.user_id,
     )
 
-    # runner_args = WebSocketRunnerArguments(websocket=websocket)
-    # await voice_agent_runner.run_bot(runner_args, conversation_frame)
-    # return
+    runner_args = WebSocketRunnerArguments(websocket=websocket)
+    await voice_agent_runner.run_bot(runner_args, conversation_frame)
+    return
 
     socket_path = f"/tmp/worker-{uuid.uuid4()}.sock"
 
