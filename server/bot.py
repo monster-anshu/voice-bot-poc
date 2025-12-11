@@ -23,19 +23,19 @@ from pipecat.transports.smallwebrtc.transport import SmallWebRTCTransport
 from pipecat.transports.websocket.fastapi import FastAPIWebsocketParams, FastAPIWebsocketTransport
 
 from db.mongo.connection import init_db
-from db.mongo.voice_agent import VoiceAgent
 
 # Config
 from factory.llm import create_llm_service
 from factory.stt import create_stt_service
 from factory.tools.factory import create_tools
-from factory.tools.static_tools import SYSTEM_PROMPT
 from factory.tts import create_tts_service
+from factory.types import Integration
 from pipecat_extend.frame.conversation import ConversationInfoFrame
 from pipecat_extend.observers.usage import UsagesObserver
 from pipecat_extend.transports.types import ZeroMqRunnerArguments
 from pipecat_extend.transports.zeromq import ZeroMqParams, ZeroMqTransport
 from serializers.acefone import AcefoneFrameSerializer
+from services.integration import IntegrationService
 
 
 class VoiceBotRunner:
@@ -55,6 +55,8 @@ class VoiceBotRunner:
             default_sound="sound",
             volume=1,
         )
+
+        audio_out_mixer = None
 
         match runner_args:
             case WebSocketRunnerArguments():
@@ -121,6 +123,7 @@ class VoiceBotRunner:
         self,
         runner_args: RunnerArguments,
         conversation_frame: ConversationInfoFrame,
+        integration: Integration,
     ):
         transport = self.prepare_transport(runner_args, conversation_frame)
 
@@ -129,20 +132,21 @@ class VoiceBotRunner:
         agent_config = conversation_frame.voice_agent
 
         # Speech-to-Text service
-        stt_service = create_stt_service(config=agent_config.stt)
+        stt_service = create_stt_service(config=agent_config.stt, integration=integration.stt)
 
         # Text-to-Speech service
-        tts_service = create_tts_service(config=agent_config.tts)
+        tts_service = create_tts_service(config=agent_config.tts, integration=integration.tts)
+
+        # LLM service
+        llm_service = create_llm_service(config=agent_config.llm, integration=integration.llm)
 
         def get_task():
             return task
 
-        # LLM service
-        llm_service = create_llm_service(config=agent_config.llm)
-
         logger.info(f"STT Service {stt_service}")
         logger.info(f"TTS Service {tts_service}")
         logger.info(f"LLM Service {llm_service}")
+
         if stt_service is None or tts_service is None or llm_service is None:
             logger.error("Invalid services")
             return False
@@ -178,15 +182,14 @@ class VoiceBotRunner:
         stt_mute_processor = STTMuteFilter(
             config=STTMuteConfig(
                 strategies={
-                    STTMuteStrategy.MUTE_UNTIL_FIRST_BOT_COMPLETE,
-                    STTMuteStrategy.FUNCTION_CALL,
+                    # STTMuteStrategy.MUTE_UNTIL_FIRST_BOT_COMPLETE,
+                    # STTMuteStrategy.FUNCTION_CALL,
                 }
             ),
         )
 
         rtvi = RTVIProcessor()
 
-        # Pipeline - assembled from reusable components
         pipeline = Pipeline(
             [
                 transport.input(),
@@ -195,7 +198,7 @@ class VoiceBotRunner:
                 transcript.user(),
                 stt_mute_processor,
                 context_aggregator.user(),
-                # llm_service,
+                llm_service,
                 tts_service,
                 transport.output(),
                 transcript.assistant(),
@@ -206,7 +209,7 @@ class VoiceBotRunner:
         task = PipelineTask(
             pipeline,
             params=PipelineParams(
-                enable_metrics=False,
+                enable_metrics=True,
                 enable_usage_metrics=True,
             ),
             observers=[
@@ -222,9 +225,10 @@ class VoiceBotRunner:
         @transport.event_handler("on_client_connected")
         async def on_client_connected(transport, client):
             logger.info("Client connected")
-            # Kick off the conversation
-            messages.append({"role": "user", "content": "Start the conversation"})
-            await task.queue_frames([LLMRunFrame()])
+            if agent_config.llm.first_message_mode == "system":
+                # Kick off the conversation
+                messages.append({"role": "system", "content": "Start the conversation"})
+                await task.queue_frames([LLMRunFrame()])
 
         @transport.event_handler("on_client_disconnected")
         async def on_client_disconnected(transport, client):
@@ -246,53 +250,8 @@ class VoiceBotRunner:
 async def bot(runner_args: SmallWebRTCRunnerArguments):
     """Main bot entry point."""
     await init_db()
-
-    # TTS
-    murf_tts = VoiceAgent.TTSConfig(provider="murf", model="FALCON", voice_id="Matthew")
-
-    sarvam_tts = VoiceAgent.TTSConfig(
-        provider="sarvam",
-        model="bulbul:v2",
-        voice_id="hitesh",
-    )
-
-    # LLM
-    gemini_llm = VoiceAgent.LLMConfig(
-        provider="google",
-        model="gemini-2.5-flash-lite",
-    )
-
-    openai_llm = VoiceAgent.LLMConfig(
-        provider="openai",
-        model="gpt-4.1-nano",
-    )
-
-    openrouter_llm = VoiceAgent.LLMConfig(
-        provider="openrouter",
-        model="amazon/nova-2-lite-v1:free",
-    )
-
-    # STT
-    sarvam_sst = VoiceAgent.STTConfig(
-        provider="sarvam",
-        model="saarika:v2.5",
-    )
-
-    elevenlabs_stt = VoiceAgent.STTConfig(
-        provider="elevenlabs",
-        model="scribe_v2_realtime",
-    )
-
-    voice_agent = VoiceAgent(
-        tools=[],
-        stt=sarvam_sst,
-        llm=openai_llm,
-        tts=murf_tts,
-        pre_def_func=VoiceAgent.PreDefinedFunctionConfig(
-            end_call=True,
-        ),
-        user_id=4663,
-    )
+    integration_service = IntegrationService()
+    voice_agent, integration = await integration_service.get_static_integration()
 
     webrtc_connection: SmallWebRTCConnection = runner_args.webrtc_connection
 
@@ -309,6 +268,7 @@ async def bot(runner_args: SmallWebRTCRunnerArguments):
     await voice_agent_runner.run_bot(
         runner_args=runner_args,
         conversation_frame=conversation_frame,
+        integration=integration,
     )
 
 

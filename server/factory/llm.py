@@ -3,16 +3,16 @@ from pipecat.services.llm_service import LLMService
 from pipecat.services.openai.llm import OpenAILLMService
 from pipecat.services.openrouter.llm import OpenRouterLLMService
 
-from config import Config
+from db.mongo.default_integrations import DefaultIntegration
 from db.mongo.voice_agent import VoiceAgent
 
 
-def create_llm_service(config: VoiceAgent.LLMConfig):
+def create_llm_service(config: VoiceAgent.LLMConfig, integration: DefaultIntegration):
     llm_service: LLMService | None = None
 
     if config.provider == "google":
         llm_service = GoogleLLMService(
-            api_key=Config.GOOGLE_API_KEY,
+            api_key=integration.api_key,
             model=config.model,
             params=GoogleLLMService.InputParams(
                 max_tokens=config.max_tokens,
@@ -22,7 +22,7 @@ def create_llm_service(config: VoiceAgent.LLMConfig):
 
     if config.provider == "openai":
         llm_service = OpenAILLMService(
-            api_key=Config.OPEN_AI_KEY,
+            api_key=integration.api_key,
             model=config.model,
             params=OpenAILLMService.InputParams(
                 max_completion_tokens=config.max_tokens,
@@ -31,7 +31,7 @@ def create_llm_service(config: VoiceAgent.LLMConfig):
 
     if config.provider == "openrouter":
         llm_service = OpenRouterLLMService(
-            api_key=Config.OPEN_ROUTER_API_KEY,
+            api_key=integration.api_key,
             model=config.model,
             params=OpenRouterLLMService.InputParams(
                 max_completion_tokens=config.max_tokens,

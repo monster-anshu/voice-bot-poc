@@ -34,7 +34,7 @@ class VoiceAgent(Document):
     stt: STTConfig
     tools: Optional[List[PydanticObjectId]] = Field(default_factory=list)
     pre_def_func: PreDefinedFunctionConfig
-    structured_data: Optional[Any] = None
+    structured_data: Optional[dict] = None
     user_id: int
     # call_timeout: dict = {"silence_timeout": 10, "max_duration": 600}
 

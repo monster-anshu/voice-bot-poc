@@ -20,6 +20,7 @@ from db.mongo.connection import init_db
 from db.redis import redisClient
 from pipecat_extend.frame.conversation import ConversationInfoFrame
 from serializers.utils import parse_telephony_websocket
+from services.integration import IntegrationService
 from services.voice_agent import VoiceAgentService
 from worker import worker_main
 
@@ -63,6 +64,7 @@ app.add_middleware(
 
 voice_agent_service = VoiceAgentService()
 voice_agent_runner = VoiceBotRunner()
+integration_service = IntegrationService()
 
 zmq_ctx = zmq.asyncio.Context()
 
@@ -89,8 +91,11 @@ async def websocket_endpoint(websocket: WebSocket, voice_agent_id: str):
         user_id=voice_agent.user_id,
     )
 
+    integration = await integration_service.get_credentials(voice_agent=voice_agent)
+    print(integration)
     runner_args = WebSocketRunnerArguments(websocket=websocket)
-    await voice_agent_runner.run_bot(runner_args, conversation_frame)
+    await websocket.close()
+    # await voice_agent_runner.run_bot(runner_args, conversation_frame, integration)
     return
 
     socket_path = f"/tmp/worker-{uuid.uuid4()}.sock"

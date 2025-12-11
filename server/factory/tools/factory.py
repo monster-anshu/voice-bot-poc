@@ -20,7 +20,7 @@ def create_tools(
     )
 
     tools.append(hangup_tool)
-    tools.append(context_tool)
+    # tools.append(context_tool)
 
     for _, item in TOOLS_CONFIG.items():
         tool: Tool | None = None

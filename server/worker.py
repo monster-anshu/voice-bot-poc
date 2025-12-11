@@ -10,7 +10,6 @@ from db.mongo.connection import init_db
 from db.mongo.voice_agent import VoiceAgent
 from pipecat_extend.frame.conversation import ConversationInfoFrame
 from pipecat_extend.transports.types import ZeroMqRunnerArguments
-from services.voice_agent import VoiceAgentService
 
 
 async def worker_main_async(
