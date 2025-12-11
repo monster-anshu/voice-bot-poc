@@ -1,11 +1,12 @@
 import asyncio
-from typing import Dict, Literal
+from typing import Literal
 
 from config import Config
 from db.mongo.default_integrations import DefaultIntegration
 from db.mongo.voice_agent import VoiceAgent
 from factory.tools.static_tools import SYSTEM_PROMPT
 from factory.types import Integration
+from utils.encryption import decryptor
 
 
 class IntegrationService:
@@ -14,9 +15,16 @@ class IntegrationService:
         provider: str,
         type: Literal["llm", "tts", "stt"],
     ):
-        return await DefaultIntegration.find_one(
+        integration = await DefaultIntegration.find_one(
             DefaultIntegration.provider == provider, DefaultIntegration.type == type
         )
+
+        if not integration:
+            return None
+
+        integration.api_key = decryptor.decrypt(integration.api_key)
+
+        return integration
 
     async def get_credentials(self, voice_agent: VoiceAgent) -> Integration:
         # Extract providers from the voice agent

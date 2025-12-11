@@ -42,6 +42,7 @@ class VoiceBotRunner:
     def __init__(self):
         self.turn_analyzer = LocalSmartTurnAnalyzerV3()
         self.vad_analyzer = SileroVADAnalyzer(params=VADParams(start_secs=0.2, stop_secs=0.2))
+        self.audio_in_filter = None
 
     def prepare_transport(
         self,
@@ -77,6 +78,7 @@ class VoiceBotRunner:
                         turn_analyzer=self.turn_analyzer,
                         vad_analyzer=self.vad_analyzer,
                         audio_out_mixer=audio_out_mixer,
+                        audio_in_filter=self.audio_in_filter,
                     ),
                 )
 
@@ -90,6 +92,7 @@ class VoiceBotRunner:
                         turn_analyzer=self.turn_analyzer,
                         vad_analyzer=self.vad_analyzer,
                         audio_out_mixer=audio_out_mixer,
+                        audio_in_filter=self.audio_in_filter,
                     ),
                     webrtc_connection=runner_args.webrtc_connection,
                 )
@@ -111,6 +114,7 @@ class VoiceBotRunner:
                         turn_analyzer=self.turn_analyzer,
                         vad_analyzer=self.vad_analyzer,
                         audio_out_mixer=audio_out_mixer,
+                        audio_in_filter=self.audio_in_filter,
                     ),
                 )
 

@@ -10,6 +10,7 @@ dependencies = [
     "langchain[google-genai]>=1.0.8",
     "pipecat-ai[azure,cartesia,deepgram,elevenlabs,google,local-smart-turn-v3,openai,openrouter,runner,sarvam,silero,soundfile,tracing,webrtc,websocket]>=0.0.97",
     "pipecatcloud",
+    "pyrnnoise>=0.4.1",
     "pyzmq>=27.1.0",
     "redis>=7.1.0",
     "torch>=2.9.1",

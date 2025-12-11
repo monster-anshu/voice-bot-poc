@@ -92,12 +92,9 @@ async def websocket_endpoint(websocket: WebSocket, voice_agent_id: str):
     )
 
     integration = await integration_service.get_credentials(voice_agent=voice_agent)
-    print(integration)
     runner_args = WebSocketRunnerArguments(websocket=websocket)
-    await websocket.close()
-    # await voice_agent_runner.run_bot(runner_args, conversation_frame, integration)
+    await voice_agent_runner.run_bot(runner_args, conversation_frame, integration)
     return
-
     socket_path = f"/tmp/worker-{uuid.uuid4()}.sock"
 
     proc = multiprocessing.Process(
@@ -106,6 +103,7 @@ async def websocket_endpoint(websocket: WebSocket, voice_agent_id: str):
             socket_path,
             conversation_frame,
             voice_agent,
+            integration,
         ),
         daemon=True,
     )
