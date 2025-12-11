@@ -220,6 +220,8 @@ class VoiceBotRunner:
                 ),
             ],
             conversation_id=conversation_frame.id,
+            enable_tracing=False,
+            enable_turn_tracking=False,
         )
 
         @transport.event_handler("on_client_connected")

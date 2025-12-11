@@ -8,7 +8,7 @@ dependencies = [
     "httpx>=0.28.1",
     "langchain-community>=0.4.1",
     "langchain[google-genai]>=1.0.8",
-    "pipecat-ai[azure,cartesia,deepgram,elevenlabs,google,local-smart-turn-v3,openai,openrouter,runner,sarvam,silero,soundfile,webrtc,websocket]>=0.0.97",
+    "pipecat-ai[azure,cartesia,deepgram,elevenlabs,google,local-smart-turn-v3,openai,openrouter,runner,sarvam,silero,soundfile,tracing,webrtc,websocket]>=0.0.97",
     "pipecatcloud",
     "pyzmq>=27.1.0",
     "redis>=7.1.0",

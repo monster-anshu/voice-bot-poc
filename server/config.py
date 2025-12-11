@@ -1,6 +1,20 @@
 import os
+import ssl
 
 from dotenv import load_dotenv
+
+# Monkey-patch ssl.create_default_context globally
+original_create_default_context = ssl.create_default_context
+
+
+def unsafe_context(*args, **kwargs):
+    context = original_create_default_context(*args, **kwargs)
+    context.check_hostname = False
+    context.verify_mode = ssl.CERT_NONE
+    return context
+
+
+ssl.create_default_context = unsafe_context
 
 # Load .env file
 load_dotenv(override=True)
