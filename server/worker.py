@@ -1,20 +1,18 @@
 import asyncio
 
 import ray
-import zmq
-import zmq.asyncio
 from loguru import logger
 
 from bot import VoiceBotRunner
 from db.mongo.connection import init_db
-from pipecat_extend.transports.types import ZeroMqRunnerArguments
+from pipecat_extend.transports.types import AsyncIOQueueRunnerArguments
 
 
 class WorkerInternal:
     def __init__(self):
         self.busy = False
-        self.in_q = asyncio.Queue()
-        self.out_q = asyncio.Queue()
+        self.input = asyncio.Queue()
+        self.output = asyncio.Queue()
         self.running = False
         self.voice_agent_runner = VoiceBotRunner()
         asyncio.create_task(self._async_init())
@@ -40,12 +38,11 @@ class WorkerInternal:
         logger.info(f"Voice agent {voice_agent}")
         logger.info(f"Conversation frame {conversation_frame}")
 
-        # ZeroMQ setup
-        ctx = zmq.asyncio.Context.instance()
-        socket = ctx.socket(zmq.PAIR)
-        socket.bind(f"ipc://{socket_path}")
-
-        runner_args = ZeroMqRunnerArguments(socket=socket)
+        # runner_args = ZeroMqRunnerArguments(socket=socket)
+        runner_args = AsyncIOQueueRunnerArguments(
+            input=self.input,
+            output=self.output,
+        )
 
         await self.voice_agent_runner.run_bot(
             runner_args=runner_args,
@@ -54,6 +51,12 @@ class WorkerInternal:
         )
 
         self.release()
+
+    async def push(self, msg: str):
+        await self.input.put(msg)
+
+    async def pull(self):
+        return await self.output.get()
 
     def acquire(self):
         """Mark the worker as busy if free."""

@@ -13,6 +13,7 @@ from pipecat.frames.frames import (
     OutputTransportMessageFrame,
     OutputTransportMessageUrgentFrame,
     StartFrame,
+    StopFrame,
 )
 from pipecat.processors.frame_processor import FrameDirection
 from pipecat.serializers.base_serializer import FrameSerializer
@@ -34,7 +35,10 @@ class AsyncIoQueueCallbacks(BaseModel):
 
 class AsyncIoQueueClient:
     def __init__(
-        self, input: asyncio.Queue, output: asyncio.Queue, callbacks: AsyncIoQueueCallbacks
+        self,
+        input: asyncio.Queue,
+        output: asyncio.Queue,
+        callbacks: AsyncIoQueueCallbacks,
     ):
         self._input = input
         self._output = output
@@ -72,15 +76,15 @@ class AsyncIoQueueClient:
 
     async def trigger_client_disconnected(self):
         """Trigger the client disconnected callback."""
-        await self._callbacks.on_client_disconnected(self._socket)
+        await self._callbacks.on_client_disconnected(self)
 
     async def trigger_client_connected(self):
         """Trigger the client connected callback."""
-        await self._callbacks.on_client_connected(self._socket)
+        await self._callbacks.on_client_connected(self)
 
     async def trigger_client_timeout(self):
         """Trigger the client timeout callback."""
-        await self._callbacks.on_session_timeout(self._socket)
+        await self._callbacks.on_session_timeout(self)
 
     def _can_send(self):
         """Check if data can be sent through the WebSocket."""
@@ -100,8 +104,6 @@ class AsyncIoQueueInputTransport(BaseInputTransport):
         self,
         transport: BaseTransport,
         client: AsyncIoQueueClient,
-        input: asyncio.Queue,
-        output: asyncio.Queue,
         params: AsyncIoQueueParams,
         **kwargs,
     ):
@@ -171,6 +173,10 @@ class AsyncIoQueueInputTransport(BaseInputTransport):
         """Main message receiving loop for WebSocket messages."""
         try:
             async for message in self._client.receive():
+                if message is None:
+                    await self.queue_frame(StopFrame())
+                    break
+
                 if not self._params.serializer:
                     continue
 
@@ -317,10 +323,17 @@ class AsyncIoQueueTransport(BaseTransport):
         self._client = AsyncIoQueueClient(input, output, self._callbacks)
 
         self._input = AsyncIoQueueInputTransport(
-            self, self._client, self._params, name=self._input_name
+            self,
+            self._client,
+            self._params,
+            name=self._input_name,
         )
+
         self._output = AsyncIoQueueOutputTransport(
-            self, self._client, self._params, name=self._output_name
+            self,
+            self._client,
+            self._params,
+            name=self._output_name,
         )
 
         # Register supported handlers. The user will only be able to register

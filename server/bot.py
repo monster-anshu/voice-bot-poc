@@ -32,7 +32,8 @@ from factory.tts import create_tts_service
 from factory.types import Integration
 from pipecat_extend.frame.conversation import ConversationInfoFrame
 from pipecat_extend.observers.usage import UsagesObserver
-from pipecat_extend.transports.types import ZeroMqRunnerArguments
+from pipecat_extend.transports.asyncio_queue import AsyncIoQueueParams, AsyncIoQueueTransport
+from pipecat_extend.transports.types import AsyncIOQueueRunnerArguments, ZeroMqRunnerArguments
 from pipecat_extend.transports.zeromq import ZeroMqParams, ZeroMqTransport
 from serializers.acefone import AcefoneFrameSerializer
 from services.integration import IntegrationService
@@ -58,17 +59,16 @@ class VoiceBotRunner:
         )
 
         # audio_out_mixer = None
+        serializer = AcefoneFrameSerializer(
+            params=AcefoneFrameSerializer.InputParams(
+                call_id=conversation_frame.id,
+                stream_sid=conversation_frame.stream_id,
+                auto_hang_up=True,
+            ),
+        )
 
         match runner_args:
             case WebSocketRunnerArguments():
-                serializer = AcefoneFrameSerializer(
-                    params=AcefoneFrameSerializer.InputParams(
-                        call_id=conversation_frame.id,
-                        stream_sid=conversation_frame.stream_id,
-                        auto_hang_up=True,
-                    ),
-                )
-
                 transport = FastAPIWebsocketTransport(
                     websocket=runner_args.websocket,
                     params=FastAPIWebsocketParams(
@@ -108,6 +108,21 @@ class VoiceBotRunner:
                 transport = ZeroMqTransport(
                     socket=runner_args.socket,
                     params=ZeroMqParams(
+                        audio_in_enabled=True,
+                        audio_out_enabled=True,
+                        serializer=serializer,
+                        turn_analyzer=self.turn_analyzer,
+                        vad_analyzer=self.vad_analyzer,
+                        audio_out_mixer=audio_out_mixer,
+                        audio_in_filter=self.audio_in_filter,
+                    ),
+                )
+
+            case AsyncIOQueueRunnerArguments():
+                transport = AsyncIoQueueTransport(
+                    input=runner_args.input,
+                    output=runner_args.output,
+                    params=AsyncIoQueueParams(
                         audio_in_enabled=True,
                         audio_out_enabled=True,
                         serializer=serializer,

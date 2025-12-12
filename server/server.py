@@ -34,7 +34,7 @@ def start_event_loop():
     background_loop.run_forever()
 
 
-POOL_SIZE = 4
+POOL_SIZE = 1
 RAY_ADDRESS = None
 
 warm_pool = []
@@ -135,21 +135,17 @@ async def websocket_endpoint(websocket: WebSocket, voice_agent_id: str):
     worker = await get_free_actor(warm_pool)
     worker.start.remote(payload)
 
-    # ZMQ socket (PAIR)
-    zmq_sock = zmq_ctx.socket(zmq.PAIR)
-    zmq_sock.connect(f"ipc://{socket_path}")
-
     async def websocket_to_worker():
         try:
             async for msg in websocket.iter_text():
-                await zmq_sock.send_string(msg)
+                await worker.push.remote(msg)
         except Exception as e:
             logger.error(f"websocket_to_worker error: {e}")
 
     async def worker_to_websocket():
         try:
             while True:
-                msg = await zmq_sock.recv_string()
+                msg = await worker.pull.remote()
                 await websocket.send_text(msg)
         except Exception as e:
             logger.error(f"worker_to_websocket error: {e}")
@@ -160,12 +156,11 @@ async def websocket_endpoint(websocket: WebSocket, voice_agent_id: str):
     ]
 
     done, pending = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+    await worker.push.remote(None)
 
     for task in pending:
         task.cancel()
-        
-    zmq_sock.send_string("__CLOSE__")
-    zmq_sock.close()
+
     if websocket.client_state == WebSocketState.CONNECTED:
         await websocket.close()
 
