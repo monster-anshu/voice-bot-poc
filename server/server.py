@@ -14,6 +14,7 @@ from starlette.websockets import WebSocketState
 
 # pipecat
 from bot import VoiceBotRunner
+from config import Config
 from db.mongo.connection import init_db
 from db.redis import redisClient
 from pipecat_extend.frame.conversation import ConversationInfoFrame
@@ -52,7 +53,9 @@ async def lifespan(app: FastAPI):
         ray.init(address=RAY_ADDRESS)
     else:
         ray.init(
-            runtime_env={"excludes": ["*.kwav"]},
+            runtime_env={
+                "excludes": ["*.wav"],
+            },
         )
 
     # Create a pool of long-lived workers. Pass any heavy config objects,
@@ -67,10 +70,10 @@ async def lifespan(app: FastAPI):
 
 async def get_free_actor(warm_pool: list[ActorProxy[WorkerInternal]]):
     for actor in warm_pool:
-        free = actor.is_free.remote()
-        if await free:
-            acquired = actor.acquire.remote()
-            if await acquired:
+        free = await actor.is_free.remote()
+        if free:
+            acquired = await actor.acquire.remote()
+            if acquired:
                 return actor
     return None  # no free actor
 
@@ -121,12 +124,12 @@ async def websocket_endpoint(websocket: WebSocket, voice_agent_id: str):
     }
 
     integration = await integration_service.get_credentials(voice_agent=voice_agent)
-    
-    if True:
+
+    if False:
         runner_args = WebSocketRunnerArguments(websocket=websocket)
         await voice_agent_runner.run_bot(runner_args, conversation_frame, integration)
         return
-    
+
     payload = {
         "conversation_frame": conversation_frame,
         "voice_agent": voice_agent,

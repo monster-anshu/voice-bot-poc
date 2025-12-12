@@ -1,23 +1,29 @@
 import os
-import ssl
 
 from dotenv import load_dotenv
 
-# Monkey-patch ssl.create_default_context globally
-original_create_default_context = ssl.create_default_context
 
+def skip_ssl():
+    import ssl
 
-def unsafe_context(*args, **kwargs):
-    context = original_create_default_context(*args, **kwargs)
-    context.check_hostname = False
-    context.verify_mode = ssl.CERT_NONE
-    return context
+    # Save original
+    original_create_default_context = ssl.create_default_context
 
+    def unsafe_context(*args, **kwargs):
+        context = original_create_default_context(*args, **kwargs)
+        context.check_hostname = False
+        context.verify_mode = ssl.CERT_NONE
+        return context
 
-ssl.create_default_context = unsafe_context
+    # Patch both HTTPS defaults
+    ssl.create_default_context = unsafe_context
+    ssl._create_default_https_context = unsafe_context
+    print("Skipping ssl")
+
 
 # Load .env file
 load_dotenv(override=True)
+skip_ssl()
 
 
 class Config:
@@ -38,6 +44,7 @@ class Config:
 
     # Mongo DB
     MONGO_DB_MAIN_URL = os.getenv("MONGO_DB_MAIN_URL")
+    VIRTUAL_ENV = os.getenv("VIRTUAL_ENV")
 
 
 if __name__ == "__main__":
@@ -54,3 +61,5 @@ if __name__ == "__main__":
     print("REDIS_CACHE_USERNAME:", Config.REDIS_CACHE_USERNAME)
     print("REDIS_CACHE_PASSWORD:", Config.REDIS_CACHE_PASSWORD)
     print("MONGO_DB_MAIN_URL:", Config.MONGO_DB_MAIN_URL)
+
+    print("VIRTUAL_ENV:", Config.VIRTUAL_ENV)
