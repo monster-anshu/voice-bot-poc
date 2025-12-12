@@ -57,7 +57,7 @@ class VoiceBotRunner:
             volume=1,
         )
 
-        audio_out_mixer = None
+        # audio_out_mixer = None
 
         match runner_args:
             case WebSocketRunnerArguments():
@@ -198,12 +198,12 @@ class VoiceBotRunner:
             [
                 transport.input(),
                 rtvi,
-                stt_service,
+                # stt_service,
                 transcript.user(),
                 stt_mute_processor,
                 context_aggregator.user(),
-                llm_service,
-                tts_service,
+                # llm_service,
+                # tts_service,
                 transport.output(),
                 transcript.assistant(),
                 context_aggregator.assistant(),

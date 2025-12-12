@@ -62,7 +62,6 @@ class ZeroMqClient:
                 # no data → return to loop quickly (needed for realtime audio)
                 await asyncio.sleep(0)
 
-
     async def send(self, data: str):
         try:
             if self._can_send():
@@ -299,7 +298,6 @@ class ZeroMqOutputTransport(BaseOutputTransport):
 
         if not self._params.serializer:
             return
-
         try:
             payload = await self._params.serializer.serialize(frame)
             if payload:

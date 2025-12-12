@@ -12,6 +12,7 @@ dependencies = [
     "pipecatcloud",
     "pyrnnoise>=0.4.1",
     "pyzmq>=27.1.0",
+    "ray[default]>=2.52.1",
     "redis>=7.1.0",
     "torch>=2.9.1",
     "torchaudio>=2.9.1",

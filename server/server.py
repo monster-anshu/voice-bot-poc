@@ -1,17 +1,17 @@
 import argparse
 import asyncio
-import multiprocessing
 import threading
 import uuid
 from contextlib import asynccontextmanager
 
+import ray
 import uvicorn
 import zmq
 import zmq.asyncio
 from fastapi import FastAPI, WebSocket, status
 from fastapi.middleware.cors import CORSMiddleware
 from loguru import logger
-from pipecat.runner.types import WebSocketRunnerArguments
+from ray.actor import ActorProxy
 from starlette.websockets import WebSocketState
 
 # pipecat
@@ -22,7 +22,7 @@ from pipecat_extend.frame.conversation import ConversationInfoFrame
 from serializers.utils import parse_telephony_websocket
 from services.integration import IntegrationService
 from services.voice_agent import VoiceAgentService
-from worker import worker_main
+from worker import Worker, WorkerInternal
 
 background_loop = None
 
@@ -34,20 +34,47 @@ def start_event_loop():
     background_loop.run_forever()
 
 
+POOL_SIZE = 4
+RAY_ADDRESS = None
+
+warm_pool = []
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # IMPORTANT: forkserver must be set before all multiprocessing
-    multiprocessing.set_start_method("forkserver", force=True)
     thread = threading.Thread(target=start_event_loop, daemon=True)
     thread.start()
     pong = await redisClient.ping()
     logger.info("Redis connected", pong)
     await init_db()
+
+    global warm_pool
+    # Connect to Ray cluster or start a local Ray instance
+    if RAY_ADDRESS:
+        ray.init(address=RAY_ADDRESS)
+    else:
+        ray.init(
+            runtime_env={"excludes": ["*.kwav"]},
+        )
+
+    # Create a pool of long-lived workers. Pass any heavy config objects,
+    # but keep them serializable or create/load inside actor init.
+    warm_pool = [Worker.remote() for _ in range(POOL_SIZE)]
     yield
     # Clean up the ML models and release the resources
     await redisClient.aclose()
     await redisClient.connection_pool.disconnect()
     logger.info("Redis disconnected")
+
+
+async def get_free_actor(warm_pool: list[ActorProxy[WorkerInternal]]):
+    for actor in warm_pool:
+        free = actor.is_free.remote()
+        if await free:
+            acquired = actor.acquire.remote()
+            if await acquired:
+                return actor
+    return None  # no free actor
 
 
 # Initialize FastAPI app with lifespan manager
@@ -92,22 +119,21 @@ async def websocket_endpoint(websocket: WebSocket, voice_agent_id: str):
     )
 
     integration = await integration_service.get_credentials(voice_agent=voice_agent)
-    runner_args = WebSocketRunnerArguments(websocket=websocket)
-    await voice_agent_runner.run_bot(runner_args, conversation_frame, integration)
-    return
+
+    # runner_args = WebSocketRunnerArguments(websocket=websocket)
+    # await voice_agent_runner.run_bot(runner_args, conversation_frame, integration)
+
     socket_path = f"/tmp/worker-{uuid.uuid4()}.sock"
 
-    proc = multiprocessing.Process(
-        target=worker_main,
-        args=(
-            socket_path,
-            conversation_frame,
-            voice_agent,
-            integration,
-        ),
-        daemon=True,
-    )
-    proc.start()
+    payload = {
+        "socket_path": socket_path,
+        "conversation_frame": conversation_frame,
+        "voice_agent": voice_agent,
+        "integration": integration,
+    }
+
+    worker = await get_free_actor(warm_pool)
+    worker.start.remote(payload)
 
     # ZMQ socket (PAIR)
     zmq_sock = zmq_ctx.socket(zmq.PAIR)
@@ -128,34 +154,56 @@ async def websocket_endpoint(websocket: WebSocket, voice_agent_id: str):
         except Exception as e:
             logger.error(f"worker_to_websocket error: {e}")
 
-    async def monitor_worker():
-        while proc.is_alive():
-            await asyncio.sleep(0.1)
-        return proc.exitcode
-
-    # Start all tasks FIRST
     tasks = [
         asyncio.create_task(websocket_to_worker()),
         asyncio.create_task(worker_to_websocket()),
-        asyncio.create_task(monitor_worker()),
     ]
 
-    # Wait until *any* task finishes
     done, pending = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
 
-    # Something ended: worker died OR websocket closed OR zmq error
     for task in pending:
         task.cancel()
-
-    try:
-        if proc.is_alive():
-            proc.terminate()
-    except Exception:
-        pass
-
+        
+    zmq_sock.send_string("__CLOSE__")
     zmq_sock.close()
     if websocket.client_state == WebSocketState.CONNECTED:
         await websocket.close()
+
+
+@app.websocket("/test")
+async def test(websocket: WebSocket):
+    await websocket.accept()
+
+    payload = {
+        "conversation_fram": ConversationInfoFrame(
+            id="TETS",
+            voice_agent=None,
+            stream_id="JSHJS",
+            user_id=123456,
+        ),
+    }
+
+    worker = await get_free_actor(warm_pool)
+    worker.start.remote(payload)
+
+    async def websocket_to_worker():
+        try:
+            async for msg in websocket.iter_text():
+                await worker.push_audio.remote(msg)
+        except Exception as e:
+            logger.error(f"websocket_to_worker error: {e}")
+
+    async def worker_to_websocket():
+        while True:
+            msg = await worker.pull_output.remote()
+            await websocket.send_text(msg)
+
+    tasks = [
+        asyncio.create_task(websocket_to_worker()),
+        asyncio.create_task(worker_to_websocket()),
+    ]
+
+    done, pending = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
 
 
 parser = argparse.ArgumentParser()
