@@ -24,6 +24,8 @@ def create_stt_service(config: VoiceAgent.STTConfig, integration: DefaultIntegra
         )
 
     if config.provider == "elevenlabs":
+        print(config)
+        print(integration)
         stt_service = ElevenLabsRealtimeSTTService(
             api_key=integration.api_key,
             model=config.model,

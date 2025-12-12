@@ -1,16 +1,14 @@
 import argparse
 import asyncio
 import threading
-import uuid
 from contextlib import asynccontextmanager
 
 import ray
 import uvicorn
-import zmq
-import zmq.asyncio
 from fastapi import FastAPI, WebSocket, status
 from fastapi.middleware.cors import CORSMiddleware
 from loguru import logger
+from pipecat.runner.types import WebSocketRunnerArguments
 from ray.actor import ActorProxy
 from starlette.websockets import WebSocketState
 
@@ -123,10 +121,12 @@ async def websocket_endpoint(websocket: WebSocket, voice_agent_id: str):
     }
 
     integration = await integration_service.get_credentials(voice_agent=voice_agent)
-
-    # runner_args = WebSocketRunnerArguments(websocket=websocket)
-    # await voice_agent_runner.run_bot(runner_args, conversation_frame, integration)
-
+    
+    if True:
+        runner_args = WebSocketRunnerArguments(websocket=websocket)
+        await voice_agent_runner.run_bot(runner_args, conversation_frame, integration)
+        return
+    
     payload = {
         "conversation_frame": conversation_frame,
         "voice_agent": voice_agent,
