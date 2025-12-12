@@ -34,7 +34,7 @@ def start_event_loop():
     background_loop.run_forever()
 
 
-POOL_SIZE = 1
+POOL_SIZE = 4
 RAY_ADDRESS = None
 
 warm_pool = []
@@ -93,8 +93,6 @@ voice_agent_service = VoiceAgentService()
 voice_agent_runner = VoiceBotRunner()
 integration_service = IntegrationService()
 
-zmq_ctx = zmq.asyncio.Context()
-
 
 @app.websocket("/ws/{voice_agent_id}")
 async def websocket_endpoint(websocket: WebSocket, voice_agent_id: str):
@@ -118,22 +116,30 @@ async def websocket_endpoint(websocket: WebSocket, voice_agent_id: str):
         user_id=voice_agent.user_id,
     )
 
+    end_answer = {
+        "event": "end",
+        "streamSid": conversation_frame.stream_id,
+        "call_id": conversation_frame.id,
+    }
+
     integration = await integration_service.get_credentials(voice_agent=voice_agent)
 
     # runner_args = WebSocketRunnerArguments(websocket=websocket)
     # await voice_agent_runner.run_bot(runner_args, conversation_frame, integration)
 
-    socket_path = f"/tmp/worker-{uuid.uuid4()}.sock"
-
     payload = {
-        "socket_path": socket_path,
         "conversation_frame": conversation_frame,
         "voice_agent": voice_agent,
         "integration": integration,
     }
 
     worker = await get_free_actor(warm_pool)
-    worker.start.remote(payload)
+
+    if not worker:
+        logger.warning("not free worker")
+        await websocket.send_json(end_answer)
+        await websocket.close()
+        return
 
     async def websocket_to_worker():
         try:
@@ -146,6 +152,8 @@ async def websocket_endpoint(websocket: WebSocket, voice_agent_id: str):
         try:
             while True:
                 msg = await worker.pull.remote()
+                if msg is None or websocket.client_state != WebSocketState.CONNECTED:
+                    break
                 await websocket.send_text(msg)
         except Exception as e:
             logger.error(f"worker_to_websocket error: {e}")
@@ -155,8 +163,11 @@ async def websocket_endpoint(websocket: WebSocket, voice_agent_id: str):
         asyncio.create_task(worker_to_websocket()),
     ]
 
+    worker.start.remote(payload)
+
     done, pending = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
-    await worker.push.remote(None)
+
+    await worker.reset.remote()
 
     for task in pending:
         task.cancel()
@@ -179,7 +190,6 @@ async def test(websocket: WebSocket):
     }
 
     worker = await get_free_actor(warm_pool)
-    worker.start.remote(payload)
 
     async def websocket_to_worker():
         try:

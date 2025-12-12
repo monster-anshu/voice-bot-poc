@@ -25,7 +25,7 @@ from pydantic import BaseModel
 
 class AsyncIoQueueParams(TransportParams):
     serializer: Optional[FrameSerializer] = None
-
+    session_timeout: Optional[int] = None
 
 class AsyncIoQueueCallbacks(BaseModel):
     on_client_connected: Callable[[asyncio.Queue], Awaitable[None]]
@@ -174,7 +174,7 @@ class AsyncIoQueueInputTransport(BaseInputTransport):
         try:
             async for message in self._client.receive():
                 if message is None:
-                    await self.queue_frame(StopFrame())
+                    await self.push_frame(StopFrame())
                     break
 
                 if not self._params.serializer:
