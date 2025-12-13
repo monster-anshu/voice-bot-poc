@@ -48,6 +48,10 @@ class Config:
     # Portal config
     ACEFONE_API_URL = os.getenv("ACEFONE_API_URL")
 
+    # Ray Config
+    RAY_POOL_SIZE = int(os.getenv("POOL_SIZE", 4))
+    RAY_ADDRESS = os.getenv("RAY_ADDRESS")
+
 
 if __name__ == "__main__":
     # Debug logging to verify values are loaded

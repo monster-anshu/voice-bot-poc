@@ -34,11 +34,18 @@ TOOLS_CONFIG = {
             "required": ["phone", "message"],
         },
     },
-    "transfer_tool": {
+    "transfer_tool_fire": {
         "type": ToolTypes.TRANSFER_CALL,
-        "name": "transfer_tool",
-        "description": "Trasnfer to agent",
+        "name": "transfer_tool_fire",
+        "description": "Trasnfer to fire department",
         "intercom": "918755689789",
+        "auth_token": "eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJzdWIiOiI2MDQ5MjUiLCJjciI6ZmFsc2UsImlzcyI6Imh0dHBzOi8vY2xvdWRwaG9uZS50YXRhdGVsZXNlcnZpY2VzLmNvbS90b2tlbi9nZW5lcmF0ZSIsImlhdCI6MTc1NDg1NTE5NSwiZXhwIjoyMDU0ODU1MTk1LCJuYmYiOjE3NTQ4NTUxOTUsImp0aSI6InBGMXd6TVRpNjVNejRkSmcifQ.bITmqGXKJA_0kjOn6ZrHXFCsmaL7HiAhQpr-C9qedmg",
+    },
+    "transfer_tool_water": {
+        "type": ToolTypes.TRANSFER_CALL,
+        "name": "transfer_tool_water",
+        "description": "Trasnfer to water department",
+        "intercom": "917505064723",
         "auth_token": "eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJzdWIiOiI2MDQ5MjUiLCJjciI6ZmFsc2UsImlzcyI6Imh0dHBzOi8vY2xvdWRwaG9uZS50YXRhdGVsZXNlcnZpY2VzLmNvbS90b2tlbi9nZW5lcmF0ZSIsImlhdCI6MTc1NDg1NTE5NSwiZXhwIjoyMDU0ODU1MTk1LCJuYmYiOjE3NTQ4NTUxOTUsImp0aSI6InBGMXd6TVRpNjVNejRkSmcifQ.bITmqGXKJA_0kjOn6ZrHXFCsmaL7HiAhQpr-C9qedmg",
     },
 }

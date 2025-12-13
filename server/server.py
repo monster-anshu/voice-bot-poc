@@ -21,7 +21,7 @@ from pipecat_extend.frame.conversation import ConversationInfoFrame
 from serializers.utils import parse_telephony_websocket
 from services.integration import IntegrationService
 from services.voice_agent import VoiceAgentService
-from worker import Worker, WorkerInternal
+from worker import Worker
 
 background_loop = None
 
@@ -32,9 +32,6 @@ def start_event_loop():
     asyncio.set_event_loop(background_loop)
     background_loop.run_forever()
 
-
-POOL_SIZE = 4
-RAY_ADDRESS = None
 
 warm_pool = []
 
@@ -49,8 +46,13 @@ async def lifespan(app: FastAPI):
 
     global warm_pool
     # Connect to Ray cluster or start a local Ray instance
-    if RAY_ADDRESS:
-        ray.init(address=RAY_ADDRESS)
+    if Config.RAY_ADDRESS:
+        ray.init(
+            address=Config.RAY_ADDRESS,
+            runtime_env={
+                "excludes": ["*.wav"],
+            },
+        )
     else:
         ray.init(
             runtime_env={
@@ -60,7 +62,7 @@ async def lifespan(app: FastAPI):
 
     # Create a pool of long-lived workers. Pass any heavy config objects,
     # but keep them serializable or create/load inside actor init.
-    warm_pool = [Worker.remote() for _ in range(POOL_SIZE)]
+    warm_pool = [Worker.remote() for _ in range(Config.RAY_POOL_SIZE)]
     yield
     # Clean up the ML models and release the resources
     await redisClient.aclose()
@@ -68,7 +70,8 @@ async def lifespan(app: FastAPI):
     logger.info("Redis disconnected")
 
 
-async def get_free_actor(warm_pool: list[ActorProxy[WorkerInternal]]):
+async def get_free_actor():
+    global warm_pool
     for actor in warm_pool:
         free = await actor.is_free.remote()
         if free:
@@ -136,7 +139,7 @@ async def websocket_endpoint(websocket: WebSocket, voice_agent_id: str):
         "integration": integration,
     }
 
-    worker = await get_free_actor(warm_pool)
+    worker = await get_free_actor()
 
     if not worker:
         logger.warning("not free worker")
@@ -177,46 +180,6 @@ async def websocket_endpoint(websocket: WebSocket, voice_agent_id: str):
 
     if websocket.client_state == WebSocketState.CONNECTED:
         await websocket.close()
-
-
-@app.websocket("/test")
-async def test(websocket: WebSocket):
-    await websocket.accept()
-
-    payload = {
-        "conversation_fram": ConversationInfoFrame(
-            id="TETS",
-            voice_agent=None,
-            stream_id="JSHJS",
-            user_id=123456,
-        ),
-    }
-
-    worker = await get_free_actor(warm_pool)
-
-    async def websocket_to_worker():
-        try:
-            async for msg in websocket.iter_text():
-                await worker.push_audio.remote(msg)
-        except Exception as e:
-            logger.error(f"websocket_to_worker error: {e}")
-
-    async def worker_to_websocket():
-        while True:
-            msg = await worker.pull_output.remote()
-            await websocket.send_text(msg)
-
-    tasks = [
-        asyncio.create_task(websocket_to_worker()),
-        asyncio.create_task(worker_to_websocket()),
-    ]
-
-    done, pending = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
-
-
-parser = argparse.ArgumentParser()
-parser.add_argument("--install-only", action="store_true")
-args = parser.parse_args()
 
 
 async def main():

@@ -3,7 +3,7 @@ from pipecat.adapters.schemas.tools_schema import ToolsSchema
 from pipecat.audio.mixers.soundfile_mixer import SoundfileMixer
 from pipecat.audio.turn.smart_turn.local_smart_turn_v3 import LocalSmartTurnAnalyzerV3
 from pipecat.audio.vad.silero import SileroVADAnalyzer, VADParams
-from pipecat.frames.frames import LLMRunFrame
+from pipecat.frames.frames import LLMRunFrame, TTSSpeakFrame
 from pipecat.pipeline.pipeline import Pipeline
 from pipecat.pipeline.runner import PipelineRunner
 from pipecat.pipeline.task import PipelineParams, PipelineTask
@@ -98,13 +98,6 @@ class VoiceBotRunner:
                 )
 
             case ZeroMqRunnerArguments():
-                serializer = AcefoneFrameSerializer(
-                    params=AcefoneFrameSerializer.InputParams(
-                        call_id=conversation_frame.id,
-                        stream_sid=conversation_frame.stream_id,
-                        auto_hang_up=True,
-                    ),
-                )
                 transport = ZeroMqTransport(
                     socket=runner_args.socket,
                     params=ZeroMqParams(
@@ -230,6 +223,8 @@ class VoiceBotRunner:
             params=PipelineParams(
                 enable_metrics=True,
                 enable_usage_metrics=True,
+                audio_in_sample_rate=8000,
+                audio_out_sample_rate=8000,
             ),
             observers=[
                 RTVIObserver(rtvi),

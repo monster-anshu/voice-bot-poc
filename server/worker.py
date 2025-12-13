@@ -7,11 +7,11 @@ from db.mongo.connection import init_db
 from pipecat_extend.transports.types import AsyncIOQueueRunnerArguments
 
 
-class WorkerInternal:
+@ray.remote(num_cpus=0.2)
+class Worker:
     def __init__(self):
         import os
         import ssl
-        import sys
 
         import certifi
 
@@ -20,6 +20,7 @@ class WorkerInternal:
         os.environ["REQUESTS_CA_BUNDLE"] = path
 
         ssl._create_default_https_context = lambda: ssl.create_default_context(cafile=path)
+
         self.busy = False
         self.input = asyncio.Queue()
         self.output = asyncio.Queue()
@@ -31,7 +32,7 @@ class WorkerInternal:
         await init_db()
 
     @ray.method
-    async def start(self, payload: dict):
+    def start(self, payload: dict):
         self.busy = True
 
         runner_args = AsyncIOQueueRunnerArguments(input=self.input, output=self.output)
@@ -87,6 +88,3 @@ class WorkerInternal:
     @ray.method
     def is_free(self):
         return not self.busy
-
-
-Worker = ray.remote(WorkerInternal)
