@@ -18,7 +18,6 @@ def skip_ssl():
     # Patch both HTTPS defaults
     ssl.create_default_context = unsafe_context
     ssl._create_default_https_context = unsafe_context
-    print("Skipping ssl")
 
 
 # Load .env file
@@ -49,7 +48,7 @@ class Config:
     ACEFONE_API_URL = os.getenv("ACEFONE_API_URL")
 
     # Ray Config
-    RAY_POOL_SIZE = int(os.getenv("POOL_SIZE", 4))
+    RAY_POOL_SIZE = int(os.getenv("RAY_POOL_SIZE", 4))
     RAY_ADDRESS = os.getenv("RAY_ADDRESS")
 
 
