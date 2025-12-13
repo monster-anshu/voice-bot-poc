@@ -1,6 +1,8 @@
+from .types import ToolTypes
+
 TOOLS_CONFIG = {
     "weather_api": {
-        "type": "API_REQUEST",
+        "type": ToolTypes.API_REQUEST,
         "name": "get_weather",
         "description": "Get weather for a city",
         "url": "https://webhook.himanshu-gunwant.com/8250632c-cb7f-405b-855a-12835a4ea86c",
@@ -18,7 +20,7 @@ TOOLS_CONFIG = {
         },
     },
     "send_sms": {
-        "type": "API_REQUEST",
+        "type": ToolTypes.API_REQUEST,
         "name": "send_sms",
         "description": "Send a message",
         "url": "https://webhook.himanshu-gunwant.com/8250632c-cb7f-405b-855a-12835a4ea86c",
@@ -31,6 +33,13 @@ TOOLS_CONFIG = {
             },
             "required": ["phone", "message"],
         },
+    },
+    "transfer_tool": {
+        "type": ToolTypes.TRANSFER_CALL,
+        "name": "transfer_tool",
+        "description": "Trasnfer to agent",
+        "intercom": "918755689789",
+        "auth_token": "eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJzdWIiOiI2MDQ5MjUiLCJjciI6ZmFsc2UsImlzcyI6Imh0dHBzOi8vY2xvdWRwaG9uZS50YXRhdGVsZXNlcnZpY2VzLmNvbS90b2tlbi9nZW5lcmF0ZSIsImlhdCI6MTc1NDg1NTE5NSwiZXhwIjoyMDU0ODU1MTk1LCJuYmYiOjE3NTQ4NTUxOTUsImp0aSI6InBGMXd6TVRpNjVNejRkSmcifQ.bITmqGXKJA_0kjOn6ZrHXFCsmaL7HiAhQpr-C9qedmg",
     },
 }
 

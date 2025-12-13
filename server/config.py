@@ -44,7 +44,9 @@ class Config:
 
     # Mongo DB
     MONGO_DB_MAIN_URL = os.getenv("MONGO_DB_MAIN_URL")
-    VIRTUAL_ENV = os.getenv("VIRTUAL_ENV")
+
+    # Portal config
+    ACEFONE_API_URL = os.getenv("ACEFONE_API_URL")
 
 
 if __name__ == "__main__":
@@ -62,4 +64,4 @@ if __name__ == "__main__":
     print("REDIS_CACHE_PASSWORD:", Config.REDIS_CACHE_PASSWORD)
     print("MONGO_DB_MAIN_URL:", Config.MONGO_DB_MAIN_URL)
 
-    print("VIRTUAL_ENV:", Config.VIRTUAL_ENV)
+    print("ACEFONE_API_URL:", Config.ACEFONE_API_URL)

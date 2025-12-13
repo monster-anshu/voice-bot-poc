@@ -1,5 +1,3 @@
-from typing import Any, Dict
-
 from pipecat.frames.frames import EndFrame
 from pipecat.services.llm_service import FunctionCallParams
 
@@ -13,12 +11,11 @@ class HangupTool(Tool):
         name: str,
         description: str,
         get_task: GetTaskType,
-        input_params: Dict[str, Any] = dict(),
     ):
         super().__init__(
             name=name,
             description=description,
-            input_params=input_params,
+            input_params=dict(),
             get_task=get_task,
         )
 

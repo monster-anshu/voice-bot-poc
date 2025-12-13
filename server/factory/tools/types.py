@@ -5,6 +5,13 @@ from pipecat.pipeline.task import PipelineTask
 from pipecat.services.llm_service import FunctionCallParams
 
 GetTaskType = Callable[[], PipelineTask]
+from enum import Enum
+
+
+class ToolTypes:
+    API_REQUEST = "API_REQUEST"
+    TRANSFER_CALL = "TRANSFER_CALL"
+    HANGUP_CALL = "HANGUP_CALL"
 
 
 class Tool:
