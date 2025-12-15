@@ -15,7 +15,6 @@ class HangupTool(Tool):
         super().__init__(
             name=name,
             description=description,
-            input_params=dict(),
             get_task=get_task,
         )
 

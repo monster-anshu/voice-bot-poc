@@ -164,7 +164,10 @@ class VoiceBotRunner:
             return False
 
         # Tools
-        user_tools = create_tools(get_task=get_task)
+        user_tools = create_tools(
+            get_task=get_task,
+            tool_definations=agent_config.tools_definations,
+        )
         standard_tools = []
         for tool in user_tools:
             llm_service.register_function(tool.name, tool.call)

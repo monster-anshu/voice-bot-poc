@@ -4,20 +4,16 @@ from dotenv import load_dotenv
 
 
 def skip_ssl():
-    import ssl
+        import os
+        import ssl
 
-    # Save original
-    original_create_default_context = ssl.create_default_context
+        import certifi
 
-    def unsafe_context(*args, **kwargs):
-        context = original_create_default_context(*args, **kwargs)
-        context.check_hostname = False
-        context.verify_mode = ssl.CERT_NONE
-        return context
+        path = certifi.where()
+        os.environ["SSL_CERT_FILE"] = path
+        os.environ["REQUESTS_CA_BUNDLE"] = path
 
-    # Patch both HTTPS defaults
-    ssl.create_default_context = unsafe_context
-    ssl._create_default_https_context = unsafe_context
+        ssl._create_default_https_context = lambda: ssl.create_default_context(cafile=path)
 
 
 # Load .env file
@@ -48,7 +44,7 @@ class Config:
     ACEFONE_API_URL = os.getenv("ACEFONE_API_URL")
 
     # Ray Config
-    RAY_POOL_SIZE = int(os.getenv("RAY_POOL_SIZE", 4))
+    RAY_POOL_SIZE = int(os.getenv("RAY_POOL_SIZE", 0))
     RAY_ADDRESS = os.getenv("RAY_ADDRESS")
 
 

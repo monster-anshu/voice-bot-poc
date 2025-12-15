@@ -1,8 +1,10 @@
-from typing import Any, Dict
+from typing import Dict
 
 import httpx
 from pipecat.services.llm_service import FunctionCallParams
 from pydantic import BaseModel
+
+from db.mongo.voice_agent_tool import JsonSchemaObject
 
 from .types import GetTaskType, Tool
 
@@ -20,7 +22,7 @@ class ApiTool(Tool):
         description: str,
         api_config: ConfigModel,
         get_task: GetTaskType,
-        input_params: Dict[str, Any] = dict(),
+        input_params: JsonSchemaObject = JsonSchemaObject(),
     ):
         super().__init__(
             name=name,

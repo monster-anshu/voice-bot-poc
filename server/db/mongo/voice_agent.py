@@ -1,7 +1,9 @@
-from typing import Any, List, Optional
+from typing import List, Optional
 
 from beanie import Document, PydanticObjectId
 from pydantic import BaseModel, Field
+
+from .voice_agent_tool import VoiceAgentTool
 
 
 class VoiceAgent(Document):
@@ -32,11 +34,14 @@ class VoiceAgent(Document):
     llm: LLMConfig
     tts: TTSConfig
     stt: STTConfig
-    tools: Optional[List[PydanticObjectId]] = Field(default_factory=list)
+    tools: List[PydanticObjectId] = Field(default_factory=list)
     pre_def_func: PreDefinedFunctionConfig
     structured_data: Optional[dict] = None
+
+    tools_definations: List[VoiceAgentTool] = Field(default_factory=list)
+
     user_id: int
-    # call_timeout: dict = {"silence_timeout": 10, "max_duration": 600}
+    isDeleted: bool = False
 
     class Settings:
         name = "voice_agents"

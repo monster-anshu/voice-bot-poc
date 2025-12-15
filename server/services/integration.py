@@ -4,7 +4,7 @@ from typing import Literal
 from config import Config
 from db.mongo.default_integrations import DefaultIntegration
 from db.mongo.voice_agent import VoiceAgent
-from factory.tools.static_tools import SYSTEM_PROMPT
+from factory.tools.static_tools import TOOLS_CONFIG
 from factory.types import Integration
 from utils.encryption import decryptor
 
@@ -90,8 +90,6 @@ class IntegrationService:
             user_id=4663,
         )
 
-        voice_agent.llm.system_prompt = SYSTEM_PROMPT
-
         # Map configs
         provider_map = {
             "llm": voice_agent.llm.provider,
@@ -156,5 +154,7 @@ class IntegrationService:
             tts=tts_key,
             stt=stt_key,
         )
+
+        voice_agent.tools_definations = TOOLS_CONFIG
 
         return voice_agent, integration

@@ -1,17 +1,18 @@
-from typing import Any, Callable, Dict
+from typing import Callable
 
 from pipecat.adapters.schemas.function_schema import FunctionSchema
 from pipecat.pipeline.task import PipelineTask
 from pipecat.services.llm_service import FunctionCallParams
 
+from db.mongo.voice_agent_tool import JsonSchemaObject
+
 GetTaskType = Callable[[], PipelineTask]
-from enum import Enum
 
 
 class ToolTypes:
-    API_REQUEST = "API_REQUEST"
-    TRANSFER_CALL = "TRANSFER_CALL"
-    HANGUP_CALL = "HANGUP_CALL"
+    API_REQUEST = "api_request"
+    TRANSFER_CALL = "transfer"
+    HANGUP_CALL = "hangup"
 
 
 class Tool:
@@ -20,7 +21,7 @@ class Tool:
         name: str,
         description: str,
         get_task: GetTaskType,
-        input_params: Dict[str, Any] = dict(),
+        input_params: JsonSchemaObject = JsonSchemaObject(),
     ):
         self.name = name
         self.description = description
@@ -28,8 +29,8 @@ class Tool:
         self.schema = FunctionSchema(
             name=name,
             description=description,
-            properties=input_params.get("properties", {}),
-            required=input_params.get("required", []),
+            properties=input_params.properties,
+            required=input_params.required,
         )
 
     def get_task(self) -> PipelineTask:
