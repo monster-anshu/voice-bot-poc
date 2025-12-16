@@ -45,6 +45,7 @@ class TransferTool(Tool):
                         "call_id": conversation_id,
                     },
                 )
+                print(response.text())
                 if response.status_code != 200:
                     return False
                 return True
