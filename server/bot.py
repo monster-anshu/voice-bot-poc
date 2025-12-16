@@ -246,7 +246,8 @@ class VoiceBotRunner:
             logger.info("Client connected")
             if agent_config.llm.first_message_mode == "system":
                 # Kick off the conversation
-                messages.append({"role": "system", "content": "Start the conversation"})
+                role = "user" if agent_config.llm.provider == "google" else "system"
+                messages.append({"role": role})
                 await task.queue_frames([LLMRunFrame()])
 
         @transport.event_handler("on_client_disconnected")
