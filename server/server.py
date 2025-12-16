@@ -127,7 +127,7 @@ async def websocket_endpoint(websocket: WebSocket, voice_agent_id: str):
 
     integration = await integration_service.get_credentials(voice_agent=voice_agent)
 
-    if True:
+    if False:
         runner_args = WebSocketRunnerArguments(websocket=websocket)
         await voice_agent_runner.run_bot(runner_args, conversation_frame, integration)
         return
