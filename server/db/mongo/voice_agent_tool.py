@@ -24,7 +24,7 @@ class VoiceAgentTool(Document):
     request_headers: Dict[str, str] = Field(default_factory=dict)
 
     # transfer
-    intercom: Optional[str] = None
+    destination: Optional[str] = None
 
     user_id: int
     isDeleted: bool = False

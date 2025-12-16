@@ -3,6 +3,7 @@ from loguru import logger
 from pipecat.services.llm_service import FunctionCallParams
 
 from config import Config
+from db.mongo.voice_agent_tool import JsonSchemaObject
 
 from .types import GetTaskType, Tool
 
@@ -20,7 +21,7 @@ class TransferTool(Tool):
         super().__init__(
             name=name,
             description=description,
-            input_params=dict(),
+            input_params=JsonSchemaObject(),
             get_task=get_task,
         )
         self._intercom = intercom
@@ -44,11 +45,8 @@ class TransferTool(Tool):
                         "call_id": conversation_id,
                     },
                 )
-
-                print(response.json(), trasnfer_url)
                 if response.status_code != 200:
                     return False
-                # success: bool = response.json()["success"]
                 return True
             except Exception as err:
                 logger.exception(f"[{conversation_id}]: Error while transfering call", err)

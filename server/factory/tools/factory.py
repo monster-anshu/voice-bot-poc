@@ -28,8 +28,8 @@ def create_tool(
             return TransferTool(
                 name=item.name,
                 description=item.description,
-                intercom=item.intercom,
-                auth_token=item.request_headers.get("Authorization"),
+                intercom=item.destination,
+                auth_token=item.request_headers.get("authorization") or '',
                 get_task=get_task,
             )
 
