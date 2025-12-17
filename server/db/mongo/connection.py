@@ -7,6 +7,7 @@ from .default_integrations import DefaultIntegration
 from .token_usages import TokenUsages
 from .voice_agent import VoiceAgent
 from .voice_agent_flow import VoiceAgentFlow
+from .voice_agent_structured_output import VoiceAgentStructuredOutput
 from .voice_agent_tool import VoiceAgentTool
 
 
@@ -22,6 +23,7 @@ async def init_db():
             VoiceAgentFlow,
             DefaultIntegration,
             VoiceAgentTool,
+            VoiceAgentStructuredOutput,
         ],
     )
     return default_client

@@ -175,20 +175,13 @@ class VoiceBotRunner:
 
         tools = ToolsSchema(standard_tools=standard_tools)
 
-        # agent = get_agent(
-        #     config=gemini_llm,
-        #     system_prompt=bot_config.system_prompt,
-        #     get_task=get_task,
-        # )
-
-        # llm = LangchainProcessor(chain=agent, participant_id=info.id)
-
         messages = [
             {
                 "role": "system",
                 "content": agent_config.llm.system_prompt,
             },
         ]
+
         context = LLMContext(messages=messages, tools=tools)
         context_aggregator = LLMContextAggregatorPair(context)
 
@@ -198,7 +191,7 @@ class VoiceBotRunner:
             config=STTMuteConfig(
                 strategies={
                     # STTMuteStrategy.MUTE_UNTIL_FIRST_BOT_COMPLETE,
-                    STTMuteStrategy.FUNCTION_CALL,
+                    # STTMuteStrategy.FUNCTION_CALL,
                 }
             ),
         )
@@ -226,14 +219,15 @@ class VoiceBotRunner:
             params=PipelineParams(
                 enable_metrics=True,
                 enable_usage_metrics=True,
-                audio_in_sample_rate=8000,
-                audio_out_sample_rate=8000,
+                # audio_in_sample_rate=8000,
+                # audio_out_sample_rate=8000,
             ),
             observers=[
                 RTVIObserver(rtvi),
                 UsagesObserver(
                     frame=conversation_frame,
                     llm_context=context,
+                    llm_service=llm_service,
                 ),
             ],
             conversation_id=conversation_frame.id,
@@ -246,7 +240,7 @@ class VoiceBotRunner:
             logger.info("Client connected")
             if agent_config.llm.first_message_mode == "system":
                 # Kick off the conversation
-                role = "user" if agent_config.llm.provider == "google" else "system"
+                role = "system"
                 messages.append({"role": role, "content": "Start the conversation"})
                 await task.queue_frames([LLMRunFrame()])
 

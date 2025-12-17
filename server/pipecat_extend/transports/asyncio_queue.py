@@ -27,6 +27,7 @@ class AsyncIoQueueParams(TransportParams):
     serializer: Optional[FrameSerializer] = None
     session_timeout: Optional[int] = None
 
+
 class AsyncIoQueueCallbacks(BaseModel):
     on_client_connected: Callable[[asyncio.Queue], Awaitable[None]]
     on_client_disconnected: Callable[[asyncio.Queue], Awaitable[None]]

@@ -84,7 +84,7 @@ class IntegrationService:
 
         voice_agent = VoiceAgent(
             tools=[],
-            stt=elevenlabs_stt,
+            stt=sarvam_stt,
             llm=openai_llm,
             tts=murf_tts,
             pre_def_func=VoiceAgent.PreDefinedFunctionConfig(end_call=True),
@@ -186,5 +186,6 @@ class IntegrationService:
         ]
 
         voice_agent.tools_definations = TOOLS_CONFIG
+        voice_agent.llm.system_prompt = "You are a helpful AI."
 
         return voice_agent, integration

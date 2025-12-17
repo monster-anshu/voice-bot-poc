@@ -16,10 +16,13 @@ from pipecat.services.tts_service import TTSService
 
 from db.mongo.token_usages import TokenUsages
 from db.mongo.voice_agent_flow import VoiceAgentFlow
+from db.mongo.voice_agent_structured_output import VoiceAgentStructuredOutput
 from pipecat_extend.frame.context import StructureContextUpdateFrame
 from pipecat_extend.frame.conversation import ConversationInfoFrame
+from utils.transcript import messages_to_transcript
 
 from .metrics import STTUsageMetricsData
+from .strctured_data import StucturedDataExractor
 
 
 class UsagesObserver(BaseObserver):
@@ -29,6 +32,7 @@ class UsagesObserver(BaseObserver):
         name=None,
         frame: ConversationInfoFrame,
         llm_context: LLMContext,
+        llm_service: LLMService,
         **kwargs,
     ):
         super().__init__(name=name, **kwargs)
@@ -65,8 +69,50 @@ class UsagesObserver(BaseObserver):
         )
         self._is_end = False
         self._llm_context = llm_context
+        self._llm_service = llm_service
         self._conversation = frame
-        self._structured_context = dict()
+
+    async def extract_data(self):
+        messages = self._llm_context.get_messages()
+        transcript = messages_to_transcript(messages=messages)
+
+        if (
+            not self._voice_agent.structured_data
+            or not self._voice_agent.structured_data.prompt.strip()
+        ):
+            return
+
+        data_extractor = StucturedDataExractor(self._llm_service)
+
+        system_prompt = self._voice_agent.structured_data.prompt
+
+        context = LLMContext(messages=[])
+        context.messages.append({"role": "system", "content": system_prompt})
+        context.messages.append({"role": "user", "content": transcript})
+
+        schema = self._voice_agent.structured_data.ds_schema
+        result = await data_extractor.run_inference(context, schema)
+
+        if not result:
+            return
+
+        value, token_usages = result
+        token_tracker = self.llm_tokens.value
+        token_tracker.prompt_tokens += token_usages.prompt_tokens or 0
+        token_tracker.completion_tokens += token_usages.completion_tokens or 0
+        token_tracker.total_tokens += token_usages.total_tokens or 0
+        token_tracker.cache_read_input_tokens += token_usages.cache_read_input_tokens or 0
+        token_tracker.reasoning_tokens += token_usages.reasoning_tokens or 0
+        token_tracker.cache_creation_input_tokens += token_usages.cache_creation_input_tokens or 0
+
+        await VoiceAgentStructuredOutput(
+            c_id=self._conversation.id,
+            u_id=self._conversation.user_id,
+            output=value,
+            used_token=token_usages,
+        ).insert()
+
+        return result
 
     async def handle_stop(self):
         self._is_end = True
@@ -77,12 +123,14 @@ class UsagesObserver(BaseObserver):
         logger.debug(f"TTS usages : {self.tts_tokens.__dict__}")
         logger.debug(f"LLM usages : {self.llm_tokens.__dict__}")
         logger.debug(f"STT Duration : {self.stt_tokens.__dict__}")
+
         messages = self._llm_context.get_messages()
         voice_agent_flow = VoiceAgentFlow(
             llm_context=messages,
             c_id=self._conversation.id,
             u_id=self._conversation.user_id,
         )
+        await self.extract_data()
         await self.usages.insert()
         await voice_agent_flow.insert()
 

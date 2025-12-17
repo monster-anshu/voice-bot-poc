@@ -4,16 +4,16 @@ from dotenv import load_dotenv
 
 
 def skip_ssl():
-        import os
-        import ssl
+    import os
+    import ssl
 
-        import certifi
+    import certifi
 
-        path = certifi.where()
-        os.environ["SSL_CERT_FILE"] = path
-        os.environ["REQUESTS_CA_BUNDLE"] = path
+    path = certifi.where()
+    os.environ["SSL_CERT_FILE"] = path
+    os.environ["REQUESTS_CA_BUNDLE"] = path
 
-        ssl._create_default_https_context = lambda: ssl.create_default_context(cafile=path)
+    ssl._create_default_https_context = lambda: ssl.create_default_context(cafile=path)
 
 
 # Load .env file

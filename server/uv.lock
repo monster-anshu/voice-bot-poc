@@ -2815,6 +2815,7 @@ dependencies = [
     { name = "pipecat-ai", extra = ["azure", "cartesia", "deepgram", "elevenlabs", "google", "local-smart-turn-v3", "openai", "runner", "sarvam", "silero", "soundfile", "tracing", "webrtc", "websocket"] },
     { name = "pipecatcloud" },
     { name = "pyrnnoise" },
+    { name = "pystache" },
     { name = "pyzmq" },
     { name = "ray", extra = ["default"] },
     { name = "redis" },
@@ -2838,6 +2839,7 @@ requires-dist = [
     { name = "pipecat-ai", extras = ["azure", "cartesia", "deepgram", "elevenlabs", "google", "local-smart-turn-v3", "openai", "openrouter", "runner", "sarvam", "silero", "soundfile", "tracing", "webrtc", "websocket"], specifier = ">=0.0.97" },
     { name = "pipecatcloud" },
     { name = "pyrnnoise", specifier = ">=0.4.1" },
+    { name = "pystache", specifier = ">=0.6.8" },
     { name = "pyzmq", specifier = ">=27.1.0" },
     { name = "ray", extras = ["default"], specifier = ">=2.52.1" },
     { name = "redis", specifier = ">=7.1.0" },
@@ -3445,6 +3447,15 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/59/49/7017ffa14230096e0271bd49dfd9ab60a32bfebe7e71399c2a0e38c6f859/pyrnnoise-0.4.1-py3-none-macosx_15_0_universal2.whl", hash = "sha256:c1fe407729190d0f84f3e3c9d9322ebbd33b27f3f5d9f7217379b71a4dd043e7", size = 13381833, upload-time = "2025-11-25T15:54:06.532Z" },
     { url = "https://files.pythonhosted.org/packages/8e/24/fb8b7bafb3dd9cbb46e134fa25c9597683c61b42c0133453fefeebeb0066/pyrnnoise-0.4.1-py3-none-manylinux1_x86_64.whl", hash = "sha256:ddd39b45221b65fb235f882a0ce127513a1012d41c5b3ba9dc4e9e991b22c205", size = 13273307, upload-time = "2025-11-25T15:54:04.076Z" },
     { url = "https://files.pythonhosted.org/packages/7f/8e/eef9b2022fa5b9a111ba31d2f25ccd6e45da3daf16d20352e1fb18fd81dd/pyrnnoise-0.4.1-py3-none-win_amd64.whl", hash = "sha256:440e32359256eb7947e29fb080e800e984ba521fbe89a8b0b2f5dc196965e441", size = 13267076, upload-time = "2025-11-25T15:54:37.547Z" },
+]
+
+[[package]]
+name = "pystache"
+version = "0.6.8"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/85/89/0a712ca22930b8c71bced8703e5bb45669c31690ea81afe15f6cb284550c/pystache-0.6.8.tar.gz", hash = "sha256:3707518e6a4d26dd189b07c10c669b1fc17df72684617c327bd3550e7075c72c", size = 101892, upload-time = "2025-03-18T11:54:47.595Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/fa/78/ffd13a516219129cef6a754a11ba2a1c0d69f1e281af4f6bca9ed5327219/pystache-0.6.8-py3-none-any.whl", hash = "sha256:7211e000974a6e06bce2d4d5cad8df03bcfffefd367209117376e4527a1c3cb8", size = 82051, upload-time = "2025-03-18T11:54:45.813Z" },
 ]
 
 [[package]]

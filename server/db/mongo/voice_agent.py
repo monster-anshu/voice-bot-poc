@@ -3,7 +3,14 @@ from typing import List, Optional
 from beanie import Document, PydanticObjectId
 from pydantic import BaseModel, Field
 
-from .voice_agent_tool import VoiceAgentTool
+from pipecat_extend.observers.strctured_data import SAMPLE_JSON_SCHEMA, SYSTEM_PROMPT
+
+from .voice_agent_tool import JsonSchemaObject, VoiceAgentTool
+
+
+class StructuredData(BaseModel):
+    prompt: str = SYSTEM_PROMPT
+    ds_schema: JsonSchemaObject = SAMPLE_JSON_SCHEMA
 
 
 class VoiceAgent(Document):
@@ -36,7 +43,7 @@ class VoiceAgent(Document):
     stt: STTConfig
     tools: List[PydanticObjectId] = Field(default_factory=list)
     pre_def_func: PreDefinedFunctionConfig
-    structured_data: Optional[dict] = None
+    structured_data: Optional[StructuredData] = Field(default_factory=StructuredData)
 
     tools_definations: List[VoiceAgentTool] = Field(default_factory=list)
 

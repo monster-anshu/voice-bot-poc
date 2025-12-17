@@ -26,6 +26,7 @@ def create_llm_service(config: VoiceAgent.LLMConfig, integration: DefaultIntegra
             model=config.model,
             params=OpenAILLMService.InputParams(
                 max_completion_tokens=config.max_tokens,
+                # temperature=config.temperature,
             ),
         )
 
@@ -35,6 +36,7 @@ def create_llm_service(config: VoiceAgent.LLMConfig, integration: DefaultIntegra
             model=config.model,
             params=OpenRouterLLMService.InputParams(
                 max_completion_tokens=config.max_tokens,
+                temperature=config.temperature,
             ),
         )
 

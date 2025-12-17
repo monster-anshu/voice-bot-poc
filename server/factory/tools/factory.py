@@ -29,7 +29,7 @@ def create_tool(
                 name=item.name,
                 description=item.description,
                 intercom=item.destination,
-                auth_token=item.request_headers.get("authorization") or '',
+                auth_token=item.request_headers.get("authorization") or "",
                 get_task=get_task,
             )
 
