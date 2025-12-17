@@ -8,10 +8,10 @@ from fastapi import FastAPI, WebSocket, status
 from fastapi.middleware.cors import CORSMiddleware
 from loguru import logger
 from pipecat.runner.types import WebSocketRunnerArguments
-from ray.actor import ActorProxy
+from ray.util.queue import Queue
 from starlette.websockets import WebSocketState
 
-# pipecat
+import utils.worker as utils
 from bot import VoiceBotRunner
 from config import Config
 from db.mongo.connection import init_db
@@ -62,6 +62,7 @@ async def lifespan(app: FastAPI):
     # Create a pool of long-lived workers. Pass any heavy config objects,
     # but keep them serializable or create/load inside actor init.
     warm_pool = [Worker.remote() for _ in range(Config.RAY_POOL_SIZE)]
+
     yield
     # Clean up the ML models and release the resources
     await redisClient.aclose()
@@ -138,6 +139,8 @@ async def websocket_endpoint(websocket: WebSocket, voice_agent_id: str):
         "integration": integration,
     }
 
+    input_queue = Queue(maxsize=20)
+
     worker = await get_free_actor()
 
     if not worker:
@@ -146,33 +149,16 @@ async def websocket_endpoint(websocket: WebSocket, voice_agent_id: str):
         await websocket.close()
         return
 
-    async def websocket_to_worker():
-        try:
-            async for msg in websocket.iter_text():
-                await worker.push.remote(msg)
-        except Exception as e:
-            logger.error(f"websocket_to_worker error: {e}")
-
-    async def worker_to_websocket():
-        try:
-            while True:
-                msg = await worker.pull.remote()
-                if msg is None or websocket.client_state != WebSocketState.CONNECTED:
-                    break
-                await websocket.send_text(msg)
-        except Exception as e:
-            logger.error(f"worker_to_websocket error: {e}")
+    worker_ref = worker.start.remote(payload, input_queue)
 
     tasks = [
-        asyncio.create_task(websocket_to_worker()),
-        asyncio.create_task(worker_to_websocket()),
+        asyncio.create_task(utils.websocket_to_worker(websocket, input_queue)),
+        asyncio.create_task(utils.worker_to_websocket(websocket, worker_ref)),
     ]
-
-    worker.start.remote(payload)
 
     done, pending = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
 
-    await worker.reset.remote()
+    await input_queue.put_async(None)
 
     for task in pending:
         task.cancel()

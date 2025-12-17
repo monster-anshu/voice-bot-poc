@@ -33,7 +33,12 @@ from factory.types import Integration
 from pipecat_extend.frame.conversation import ConversationInfoFrame
 from pipecat_extend.observers.usage import UsagesObserver
 from pipecat_extend.transports.asyncio_queue import AsyncIoQueueParams, AsyncIoQueueTransport
-from pipecat_extend.transports.types import AsyncIOQueueRunnerArguments, ZeroMqRunnerArguments
+from pipecat_extend.transports.ray_queue import RayQueueParams, RayQueueTransport
+from pipecat_extend.transports.types import (
+    AsyncIOQueueRunnerArguments,
+    RayQueueRunnerArguments,
+    ZeroMqRunnerArguments,
+)
 from pipecat_extend.transports.zeromq import ZeroMqParams, ZeroMqTransport
 from serializers.acefone import AcefoneFrameSerializer
 from services.integration import IntegrationService
@@ -116,6 +121,21 @@ class VoiceBotRunner:
                     input=runner_args.input,
                     output=runner_args.output,
                     params=AsyncIoQueueParams(
+                        audio_in_enabled=True,
+                        audio_out_enabled=True,
+                        serializer=serializer,
+                        turn_analyzer=self.turn_analyzer,
+                        vad_analyzer=self.vad_analyzer,
+                        audio_out_mixer=audio_out_mixer,
+                        audio_in_filter=self.audio_in_filter,
+                    ),
+                )
+
+            case RayQueueRunnerArguments():
+                transport = RayQueueTransport(
+                    input=runner_args.input,
+                    output=runner_args.output,
+                    params=RayQueueParams(
                         audio_in_enabled=True,
                         audio_out_enabled=True,
                         serializer=serializer,
