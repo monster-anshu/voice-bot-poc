@@ -99,7 +99,7 @@ integration_service = IntegrationService()
 
 
 @app.get(
-    "/health",
+    "/api/health",
     tags=["healthcheck"],
     status_code=status.HTTP_200_OK,
 )
@@ -148,7 +148,7 @@ async def websocket_endpoint(websocket: WebSocket, voice_agent_id: str):
         "integration": integration,
     }
 
-    input_queue = Queue(maxsize=20)
+    input_queue = Queue(maxsize=10)
 
     worker = await get_free_actor()
 
@@ -167,10 +167,19 @@ async def websocket_endpoint(websocket: WebSocket, voice_agent_id: str):
 
     done, pending = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
 
-    await input_queue.put_async(None)
-
     for task in pending:
         task.cancel()
+
+    try:
+        worker.release.remote()
+
+        while not input_queue.empty():
+            input_queue.get_nowait()
+
+        input_queue.shutdown(force=False)
+
+    except Exception as e:
+        logger.error(f"queue release error {e}")
 
     if websocket.client_state == WebSocketState.CONNECTED:
         await websocket.close()

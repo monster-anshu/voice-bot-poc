@@ -1,4 +1,5 @@
 import asyncio
+import contextlib
 import os
 import ssl
 
@@ -20,7 +21,7 @@ class Worker:
 
         ssl._create_default_https_context = lambda: ssl.create_default_context(cafile=path)
 
-        self.busy = False
+        self.busy = 0
         self.voice_agent_runner = VoiceBotRunner()
         asyncio.create_task(self._async_init())
 
@@ -29,7 +30,7 @@ class Worker:
 
     @ray.method
     async def start(self, payload: dict, input_queue: Queue):
-        output = asyncio.Queue(maxsize=20)
+        output = asyncio.Queue(maxsize=10)
 
         runner_args = RayQueueRunnerArguments(
             input=input_queue,
@@ -44,25 +45,28 @@ class Worker:
             )
         )
 
-        while True:
-            msg: str = await output.get()
-            if msg is None:
-                break
-            yield msg
+        try:
+            while True:
+                msg = await output.get()
+                if msg is None:
+                    break
+                yield msg
+        finally:
+            task.cancel()
+            with contextlib.suppress(Exception):
+                await task
 
         await task
 
     @ray.method
     async def release(self):
-        self.busy = False
+        self.busy -= 1
 
     @ray.method
     def acquire(self):
-        if self.busy:
-            return False
-        self.busy = True
+        self.busy += 1
         return True
 
     @ray.method
     def is_free(self):
-        return not self.busy
+        return self.busy == 0

@@ -63,7 +63,7 @@ class VoiceBotRunner:
             volume=1,
         )
 
-        audio_out_mixer = None
+        # audio_out_mixer = None
         serializer = AcefoneFrameSerializer(
             params=AcefoneFrameSerializer.InputParams(
                 call_id=conversation_frame.id,
