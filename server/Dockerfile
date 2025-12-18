@@ -27,4 +27,4 @@ RUN uv venv && uv sync --compile-bytecode
 # Reset the entrypoint, don't invoke `uv`
 ENTRYPOINT []
 
-RUN uv run --active server.py
+RUN uv run --active --compile-bytecode server.py

@@ -30,3 +30,6 @@ dev = [
 line-length = 100
 [tool.ruff.lint]
 select = ["I"]
+
+[tool.uv]
+compile-bytecode = true
