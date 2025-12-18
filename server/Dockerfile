@@ -1,5 +1,5 @@
 # Use a Python image with uv pre-installed
-FROM ghcr.io/astral-sh/uv:python3.11-trixie-slim
+FROM ghcr.io/astral-sh/uv:python3.12-trixie-slim
 
 # Install the project into `/app`
 WORKDIR /app
@@ -27,4 +27,4 @@ RUN uv venv && uv sync --compile-bytecode
 # Reset the entrypoint, don't invoke `uv`
 ENTRYPOINT []
 
-RUN uv run server.py --install-only
+RUN uv run --active --compile-bytecode server.py

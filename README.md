@@ -1,85 +1,96 @@
-# pipecat_aceefone_telephony
+# FastAPI + Pipecat + Ray Deployment
 
-A Pipecat AI voice agent built with a cascade pipeline (STT → LLM → TTS).
+This repository contains a **containerized deployment** for a real-time AI service built using **FastAPI**, **Pipecat**, and **Ray**.
+It is designed for **low-latency audio / streaming workflows**, scalable execution, and production-friendly Docker builds.
 
-## Configuration
+---
 
-- **Bot Type**: Telephony
-- **Transport(s)**: Exotel
-- **Pipeline**: Cascade
-  - **STT**: Deepgram
-  - **LLM**: Google Gemini
-  - **TTS**: Cartesia
-- **Features**:
-  - smart-turn v3
-  - Krisp Noise Cancellation
+## 🧩 Tech Stack
 
-## Setup
+* **FastAPI** – API layer and request handling
+* **Pipecat** – Real-time audio / conversation pipeline
+* **Ray** – Distributed task execution and scaling
+* **Python 3.12**
+* **uv** – Fast dependency management and virtual environment handling
+* **Docker** – Production-ready containerization
 
-### Server
+---
 
-1. **Navigate to server directory**:
+## 📦 Project Structure (Typical)
 
-   ```bash
-   cd server
-   ```
+* `server.py` – Application entrypoint (FastAPI app + Pipecat orchestration)
+* `config.py` – Environment and runtime configuration
+* `bot.py` – Pipecat pipelines and agents
+* `services/` – Business logic and integrations
+* `Dockerfile` – Container build definition
+* `pyproject.toml` / `uv.lock` – Dependency definitions
 
-2. **Install dependencies**:
+---
 
-   ```bash
-   uv sync
-   ```
+## 🐳 Docker Image Overview
 
-3. **Configure environment variables**:
+This project uses **Astral’s uv Python base image** for fast, reproducible builds.
 
-   ```bash
-   cp .env.example .env
-   # Edit .env and add your API keys
-   ```
+Key highlights:
 
-4. **Run the bot**:
+* Python **3.12**
+* Bytecode compilation enabled for faster startup
+* Dependencies installed from lockfile
+* Optimized for ML/audio workloads using OpenBLAS and system libraries
 
-   - Run ngrok tunnel: `ngrok http 7860`
-   - Run your bot:
-     - Exotel: `uv run bot.py --transport exotel --proxy your_url.ngrok.io`
+Installed system dependencies include:
 
-## Project Structure
+* OpenBLAS (numerical workloads)
+* libsamplerate (audio processing)
+* OpenGL / GLib (media & rendering support)
+* libgomp (parallel execution)
 
-```
-pipecat_aceefone_telephony/
-├── server/              # Python bot server
-│   ├── bot.py           # Main bot implementation
-│   ├── pyproject.toml   # Python dependencies
-│   ├── .env.example     # Environment variables template
-│   ├── .env             # Your API keys (git-ignored)
-│   ├── Dockerfile       # Container image for Pipecat Cloud
-│   └── pcc-deploy.toml  # Pipecat Cloud deployment config
-├── .gitignore           # Git ignore patterns
-└── README.md            # This file
-```
+## 🔊 Pipecat Integration
 
-## Deploying to Pipecat Cloud
+Pipecat is used for:
 
-This project is configured for deployment to Pipecat Cloud. You can learn how to deploy to Pipecat Cloud in the [Pipecat Quickstart Guide](https://docs.pipecat.ai/getting-started/quickstart#step-2%3A-deploy-to-production).
+* Real-time audio streaming
+* Voice activity detection (VAD)
+* Turn detection
+* Tool calling and task orchestration
 
-Refer to the [Pipecat Cloud Documentation](https://docs.pipecat.ai/deployment/pipecat-cloud/introduction) to learn more about configuring, deploying, and managing your agents in Pipecat Cloud.
+Pipelines are typically:
 
+* Initialized on server startup
+* Executed per request or session
+* Scaled using Ray actors or tasks
 
-## Learn More
+---
 
-- [Pipecat Documentation](https://docs.pipecat.ai/)
-- [Pipecat GitHub](https://github.com/pipecat-ai/pipecat)
-- [Pipecat Examples](https://github.com/pipecat-ai/pipecat-examples)
-- [Discord Community](https://discord.gg/pipecat)
+## 🌐 FastAPI Usage
 
+FastAPI handles:
 
-  • Go to your project: cd pipecat_aceefone_telephony
+* WebSocket or HTTP endpoints
+* Streaming responses
+* Session lifecycle management
+* Health checks and observability endpoints
 
-  Server setup:
-  • Go to server: cd server
-  • Install dependencies: uv sync
-  • Create .env file: cp .env.example .env
-  • Edit .env and add your API keys
-  • Run ngrok tunnel: ngrok http 7860
-  • Run your bot:
-     • Exotel: uv run bot.py --transport exotel --proxy your_url.ngrok.io
+You can expose:
+
+* `/health` – Service health
+* `/ws/:agent_id` – Real-time streaming endpoint
+
+---
+
+## 📈 Scaling with Ray
+
+Ray enables:
+
+* Horizontal scaling of Pipecat pipelines
+* Parallel audio or LLM workloads
+* Fault-tolerant execution
+
+This setup works with:
+
+* Local Ray runtime
+* Remote Ray cluster
+* Kubernetes-based Ray deployments
+
+---
+

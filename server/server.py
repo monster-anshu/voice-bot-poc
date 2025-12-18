@@ -98,6 +98,15 @@ voice_agent_runner = VoiceBotRunner()
 integration_service = IntegrationService()
 
 
+@app.get(
+    "/health",
+    tags=["healthcheck"],
+    status_code=status.HTTP_200_OK,
+)
+def get_health():
+    return {"status": "ok"}
+
+
 @app.websocket("/ws/{voice_agent_id}")
 async def websocket_endpoint(websocket: WebSocket, voice_agent_id: str):
     if not voice_agent_id:

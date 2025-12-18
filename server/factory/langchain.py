@@ -1,6 +1,7 @@
 from typing import Any, Callable
 
 import httpx
+from factory.tools.static_tools import TOOLS_CONFIG
 from langchain.agents import create_agent
 from langchain.agents.middleware import (
     SummarizationMiddleware,
@@ -22,7 +23,6 @@ from pipecat.frames.frames import (
 from pipecat.pipeline.task import PipelineTask
 
 from factory.llm import LLMConfig
-from factory.tools.static_tools import TOOLS_CONFIG
 
 
 def build_tool(api_config):
