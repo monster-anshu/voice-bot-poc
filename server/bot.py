@@ -42,6 +42,7 @@ from pipecat_extend.transports.types import (
 from pipecat_extend.transports.zeromq import ZeroMqParams, ZeroMqTransport
 from serializers.acefone import AcefoneFrameSerializer
 from services.integration import IntegrationService
+import pystache
 
 
 class VoiceBotRunner:
@@ -195,10 +196,13 @@ class VoiceBotRunner:
 
         tools = ToolsSchema(standard_tools=standard_tools)
 
+        system_prompt = agent_config.llm.system_prompt
+        system_prompt = pystache.render(system_prompt, conversation_frame.custom_params)
+        
         messages = [
             {
                 "role": "system",
-                "content": agent_config.llm.system_prompt,
+                "content": system_prompt,
             },
         ]
 

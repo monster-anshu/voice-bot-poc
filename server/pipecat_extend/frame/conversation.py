@@ -15,6 +15,7 @@ class ConversationInfoFrame(SystemFrame):
         voice_agent: VoiceAgent,
         stream_id: str,
         user_id: int,
+        custom_params: dict,
     ):
         self.name = "ConversationInfo"
         self.__post_init__()
@@ -22,3 +23,4 @@ class ConversationInfoFrame(SystemFrame):
         self.voice_agent = voice_agent
         self.stream_id = stream_id
         self.user_id = user_id
+        self.custom_params = custom_params

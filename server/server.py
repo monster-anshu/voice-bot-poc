@@ -129,6 +129,7 @@ async def websocket_endpoint(websocket: WebSocket, voice_agent_id: str):
         voice_agent=voice_agent,
         stream_id=call_data["stream_id"],
         user_id=voice_agent.user_id,
+        custom_params=call_data.get("body", dict()),
     )
 
     end_answer = {
