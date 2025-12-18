@@ -50,12 +50,14 @@ async def lifespan(app: FastAPI):
             address=Config.RAY_ADDRESS,
             runtime_env={
                 "excludes": ["*.wav"],
+                "dashboard_host": "0.0.0.0",
             },
         )
     else:
         ray.init(
             runtime_env={
                 "excludes": ["*.wav"],
+                "dashboard_host": "0.0.0.0",
             },
         )
 

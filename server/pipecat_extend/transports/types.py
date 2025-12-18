@@ -17,6 +17,7 @@ class AsyncIOQueueRunnerArguments(RunnerArguments):
     input: asyncio.Queue
     output: asyncio.Queue
 
+
 @dataclass
 class RayQueueRunnerArguments(RunnerArguments):
     input: Queue
