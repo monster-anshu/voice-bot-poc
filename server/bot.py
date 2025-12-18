@@ -1,3 +1,4 @@
+import pystache
 from loguru import logger
 from pipecat.adapters.schemas.tools_schema import ToolsSchema
 from pipecat.audio.mixers.soundfile_mixer import SoundfileMixer
@@ -42,7 +43,6 @@ from pipecat_extend.transports.types import (
 from pipecat_extend.transports.zeromq import ZeroMqParams, ZeroMqTransport
 from serializers.acefone import AcefoneFrameSerializer
 from services.integration import IntegrationService
-import pystache
 
 
 class VoiceBotRunner:
