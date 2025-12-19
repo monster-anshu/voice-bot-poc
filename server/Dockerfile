@@ -28,4 +28,4 @@ ENV PATH="/app/.venv/bin:$PATH"
 ENTRYPOINT []
 
 # CMD ["uv", "run", "--active" , "server.py"]
-CMD ["python3", "server.py"]
+CMD ["python", "server.py"]
