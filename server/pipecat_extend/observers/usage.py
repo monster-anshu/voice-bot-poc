@@ -120,9 +120,9 @@ class UsagesObserver(BaseObserver):
         self.stt_tokens.end = time.time()
         self.stt_tokens.duration = round(self.stt_tokens.end - self.stt_tokens.start, 2)
 
-        logger.debug(f"TTS usages : {self.tts_tokens.__dict__}")
-        logger.debug(f"LLM usages : {self.llm_tokens.__dict__}")
-        logger.debug(f"STT Duration : {self.stt_tokens.__dict__}")
+        logger.info(f"TTS usages : {self.tts_tokens.__dict__}")
+        logger.info(f"LLM usages : {self.llm_tokens.__dict__}")
+        logger.info(f"STT Duration : {self.stt_tokens.__dict__}")
 
         messages = self._llm_context.get_messages()
         voice_agent_flow = VoiceAgentFlow(
@@ -133,6 +133,7 @@ class UsagesObserver(BaseObserver):
         await self.extract_data()
         await self.usages.insert()
         await voice_agent_flow.insert()
+        logger.info("Transcript saved")
 
     async def update_context(self, frame: StructureContextUpdateFrame):
         print(frame.__dict__)

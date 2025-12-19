@@ -1,5 +1,4 @@
 import asyncio
-import contextlib
 import os
 import ssl
 
@@ -48,15 +47,14 @@ class Worker:
         try:
             while True:
                 msg = await output.get()
+                yield msg
                 if msg is None:
                     break
-                yield msg
         finally:
-            task.cancel()
-            with contextlib.suppress(Exception):
-                await task
+            pass
 
         await task
+        yield None
 
     @ray.method
     async def release(self):

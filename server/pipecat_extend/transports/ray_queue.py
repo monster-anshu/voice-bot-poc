@@ -6,6 +6,7 @@ from loguru import logger
 from pipecat.frames.frames import (
     CancelFrame,
     EndFrame,
+    EndTaskFrame,
     Frame,
     InputAudioRawFrame,
     InterruptionFrame,
@@ -13,7 +14,6 @@ from pipecat.frames.frames import (
     OutputTransportMessageFrame,
     OutputTransportMessageUrgentFrame,
     StartFrame,
-    StopFrame,
 )
 from pipecat.processors.frame_processor import FrameDirection
 from pipecat.serializers.base_serializer import FrameSerializer
@@ -176,8 +176,8 @@ class RayQueueInputTransport(BaseInputTransport):
         try:
             async for message in self._client.receive():
                 if message is None:
-                    await self.push_frame(StopFrame())
-                    break
+                    await self.push_frame(EndTaskFrame(), FrameDirection.UPSTREAM)
+                    continue
 
                 if not self._params.serializer:
                     continue

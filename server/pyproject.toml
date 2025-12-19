@@ -27,4 +27,4 @@ line-length = 100
 select = ["I"]
 
 [tool.uv]
-compile-bytecode = true
+compile-bytecode = false

@@ -11,11 +11,15 @@ async def websocket_to_worker(websocket: WebSocket, input_queue: Queue):
     except Exception as e:
         logger.error(f"websocket_to_worker error: {e}")
 
+    await input_queue.put_async(None)
+
 
 async def worker_to_websocket(websocket: WebSocket, worker_ref: ObjectRef):
     try:
         async for ref in worker_ref:
             value = await ref
+            if value is None:
+                break
             await websocket.send_text(str(value))
     except Exception as e:
         logger.error(f"websocket_to_worker error: {e}")

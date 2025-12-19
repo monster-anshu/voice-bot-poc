@@ -1,6 +1,11 @@
 import os
+import sys
 
 from dotenv import load_dotenv
+from loguru import logger
+
+# logger.remove()  # Remove default handler
+# logger.add(sys.stderr, level="INFO")
 
 
 def skip_ssl():

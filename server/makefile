@@ -39,7 +39,7 @@ sync:
 	uv sync
 
 run:
-	uv run --active --compile-bytecode $(SERVER)
+	uv run --active $(SERVER)
 
 lint:
 	uv run ruff check --fix .

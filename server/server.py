@@ -48,16 +48,16 @@ async def lifespan(app: FastAPI):
     if Config.RAY_ADDRESS:
         ray.init(
             address=Config.RAY_ADDRESS,
+            dashboard_host="0.0.0.0",
             runtime_env={
                 "excludes": ["*.wav"],
-                "dashboard_host": "0.0.0.0",
             },
         )
     else:
         ray.init(
+            dashboard_host="0.0.0.0",
             runtime_env={
                 "excludes": ["*.wav"],
-                "dashboard_host": "0.0.0.0",
             },
         )
 
@@ -168,10 +168,10 @@ async def websocket_endpoint(websocket: WebSocket, voice_agent_id: str):
         asyncio.create_task(utils.worker_to_websocket(websocket, worker_ref)),
     ]
 
-    done, pending = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+    done, pending = await asyncio.wait(tasks, return_when=asyncio.ALL_COMPLETED)
 
-    for task in pending:
-        task.cancel()
+    # for task in pending:
+    #     task.cancel()
 
     try:
         worker.release.remote()

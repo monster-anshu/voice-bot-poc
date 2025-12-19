@@ -24,7 +24,8 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 
 ENV PATH="/app/.venv/bin:$PATH"
 
+# Reset the entrypoint, don't invoke `uv`
 ENTRYPOINT []
 
-# Reset the entrypoint, don't invoke `uv`
-CMD ["uv", "run", "--active" , "server.py"]
+# CMD ["uv", "run", "--active" , "server.py"]
+CMD ["python3", "server.py"]
