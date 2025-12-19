@@ -66,7 +66,7 @@ class Worker:
                 integration=payload["integration"],
             )
         )
-        
+
         try:
             while True:
                 msg = await output.get()
