@@ -40,7 +40,6 @@ async def lifespan(app: FastAPI):
     thread = threading.Thread(target=start_event_loop, daemon=True)
     thread.start()
 
-
     global warm_pool
     # Connect to Ray cluster or start a local Ray instance
     if Config.RAY_ADDRESS:
@@ -66,6 +65,7 @@ async def lifespan(app: FastAPI):
     pong = await redisClient.ping()
     logger.info("Redis connected", pong)
     await init_db()
+    logger.info("DB connected", pong)
     yield
     # Clean up the ML models and release the resources
     await redisClient.aclose()
@@ -169,10 +169,10 @@ async def websocket_endpoint(websocket: WebSocket, voice_agent_id: str):
         asyncio.create_task(utils.worker_to_websocket(websocket, worker_ref)),
     ]
 
-    done, pending = await asyncio.wait(tasks, return_when=asyncio.ALL_COMPLETED)
+    done, pending = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
 
-    # for task in pending:
-    #     task.cancel()
+    for task in pending:
+        task.cancel()
 
     try:
         worker.release.remote()
@@ -186,6 +186,7 @@ async def websocket_endpoint(websocket: WebSocket, voice_agent_id: str):
         logger.error(f"queue release error {e}")
 
     if websocket.client_state == WebSocketState.CONNECTED:
+        await websocket.send_json(end_answer)
         await websocket.close()
 
 

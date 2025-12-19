@@ -198,7 +198,7 @@ class VoiceBotRunner:
 
         system_prompt = agent_config.llm.system_prompt
         system_prompt = pystache.render(system_prompt, conversation_frame.custom_params)
-        
+
         messages = [
             {
                 "role": "system",

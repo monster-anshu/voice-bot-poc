@@ -68,5 +68,4 @@ def create_tools(
         tool = create_tool(item, get_task)
         if tool:
             tools.append(tool)
-
     return tools

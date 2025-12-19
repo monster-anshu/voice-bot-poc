@@ -4,10 +4,13 @@ import ssl
 
 import certifi
 import ray
+from loguru import logger
 from ray.util.queue import Queue
 
 from bot import VoiceBotRunner
 from db.mongo.connection import init_db
+from factory.types import Integration
+from pipecat_extend.frame.conversation import ConversationInfoFrame
 from pipecat_extend.transports.types import RayQueueRunnerArguments
 
 
@@ -27,6 +30,26 @@ class Worker:
     async def _async_init(self):
         await init_db()
 
+    async def wrapper(
+        self,
+        runner_args: RayQueueRunnerArguments,
+        conversation_frame: ConversationInfoFrame,
+        integration: Integration,
+    ):
+        try:
+            await self.voice_agent_runner.run_bot(
+                runner_args=runner_args,
+                conversation_frame=conversation_frame,
+                integration=integration,
+            )
+
+        except Exception as e:
+            logger.exception("Bot Runner failed", e)
+
+        finally:
+            # ALWAYS close the queue
+            await runner_args.output.put(None)
+
     @ray.method
     async def start(self, payload: dict, input_queue: Queue):
         output = asyncio.Queue(maxsize=10)
@@ -37,23 +60,24 @@ class Worker:
         )
 
         task = asyncio.create_task(
-            self.voice_agent_runner.run_bot(
+            self.wrapper(
                 runner_args=runner_args,
                 conversation_frame=payload["conversation_frame"],
                 integration=payload["integration"],
             )
         )
-
+        
         try:
             while True:
                 msg = await output.get()
                 yield msg
                 if msg is None:
                     break
-        finally:
+            await task
+        except Exception as e:
+            logger.exception("Task Failer", e)
             pass
 
-        await task
         yield None
 
     @ray.method
