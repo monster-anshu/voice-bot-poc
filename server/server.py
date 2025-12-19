@@ -39,9 +39,7 @@ warm_pool = []
 async def lifespan(app: FastAPI):
     thread = threading.Thread(target=start_event_loop, daemon=True)
     thread.start()
-    pong = await redisClient.ping()
-    logger.info("Redis connected", pong)
-    await init_db()
+
 
     global warm_pool
     # Connect to Ray cluster or start a local Ray instance
@@ -65,6 +63,9 @@ async def lifespan(app: FastAPI):
     # but keep them serializable or create/load inside actor init.
     warm_pool = [Worker.remote() for _ in range(Config.RAY_POOL_SIZE)]
 
+    pong = await redisClient.ping()
+    logger.info("Redis connected", pong)
+    await init_db()
     yield
     # Clean up the ML models and release the resources
     await redisClient.aclose()

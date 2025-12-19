@@ -176,7 +176,7 @@ class RayQueueInputTransport(BaseInputTransport):
         try:
             async for message in self._client.receive():
                 if message is None:
-                    await self.push_frame(EndTaskFrame(), FrameDirection.UPSTREAM)
+                    await self.push_frame(EndFrame())
                     continue
 
                 if not self._params.serializer:
