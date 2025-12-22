@@ -211,14 +211,14 @@ class VoiceBotRunner:
 
         transcript = TranscriptProcessor()
 
-        stt_mute_processor = STTMuteFilter(
-            config=STTMuteConfig(
-                strategies={
-                    # STTMuteStrategy.MUTE_UNTIL_FIRST_BOT_COMPLETE,
-                    # STTMuteStrategy.FUNCTION_CALL,
-                }
-            ),
-        )
+        # stt_mute_processor = STTMuteFilter(
+        #     config=STTMuteConfig(
+        #         strategies={
+        #             STTMuteStrategy.MUTE_UNTIL_FIRST_BOT_COMPLETE,
+        #             STTMuteStrategy.FUNCTION_CALL,
+        #         }
+        #     ),
+        # )
 
         rtvi = RTVIProcessor()
 
@@ -228,7 +228,7 @@ class VoiceBotRunner:
                 rtvi,
                 stt_service,
                 transcript.user(),
-                stt_mute_processor,
+                # stt_mute_processor,
                 context_aggregator.user(),
                 llm_service,
                 tts_service,
