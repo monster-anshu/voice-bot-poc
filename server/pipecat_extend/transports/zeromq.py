@@ -46,29 +46,24 @@ class ZeroMqClient:
         self._leave_counter += 1
 
     async def receive(self):
-        poller = zmq.asyncio.Poller()
-        poller.register(self._socket, zmq.POLLIN)
-
         while not self._closing:
-            events = dict(await poller.poll(timeout=10))
-
-            if self._socket in events and events[self._socket] == zmq.POLLIN:
-                try:
-                    msg = await self._socket.recv_string(flags=zmq.NOBLOCK)
-                    yield msg
-                except zmq.Again:
-                    pass
-            else:
-                # no data → return to loop quickly (needed for realtime audio)
-                await asyncio.sleep(0)
+            try:
+                _, msg = await self._socket.recv_multipart()
+                msg = msg.decode("utf-8")
+                yield msg
+            except zmq.error.ContextTerminated:
+                break
+            except asyncio.CancelledError:
+                break
 
     async def send(self, data: str):
         try:
             if self._can_send():
-                self._socket.send_string(data)
+                await self._socket.send_multipart([b"", data.encode("utf-8")])
         except Exception as e:
             logger.error(
-                f"{self} exception sending data: {e.__class__.__name__} ({e}), application_state: {self._socket}"
+                f"{self} exception sending data: "
+                f"{e.__class__.__name__} ({e}), application_state: {self._socket}"
             )
 
     async def disconnect(self):
@@ -80,7 +75,7 @@ class ZeroMqClient:
         if self.is_connected and not self.is_closing:
             self._closing = True
             try:
-                self._socket.close()
+                await self.send("__END__")
             except Exception as e:
                 logger.error(f"{self} exception while closing the socket: {e}")
 
@@ -188,6 +183,10 @@ class ZeroMqInputTransport(BaseInputTransport):
         """Main message receiving loop for WebSocket messages."""
         try:
             async for message in self._client.receive():
+                if message == "__END__":
+                    await self.push_frame(EndFrame())
+                    break
+
                 if not self._params.serializer:
                     continue
 

@@ -4,14 +4,15 @@ import ssl
 
 import certifi
 import ray
+import zmq
+import zmq.asyncio
 from loguru import logger
-from ray.util.queue import Queue
 
 from bot import VoiceBotRunner
 from db.mongo.connection import init_db
 from factory.types import Integration
 from pipecat_extend.frame.conversation import ConversationInfoFrame
-from pipecat_extend.transports.types import RayQueueRunnerArguments
+from pipecat_extend.transports.types import ZeroMqRunnerArguments
 
 
 @ray.remote(num_cpus=0.2)
@@ -32,7 +33,7 @@ class Worker:
 
     async def wrapper(
         self,
-        runner_args: RayQueueRunnerArguments,
+        runner_args: ZeroMqRunnerArguments,
         conversation_frame: ConversationInfoFrame,
         integration: Integration,
     ):
@@ -47,38 +48,21 @@ class Worker:
             logger.exception("Bot Runner failed", e)
 
         finally:
-            # ALWAYS close the queue
-            await runner_args.output.put(None)
-
-    @ray.method
-    async def start(self, payload: dict, input_queue: Queue):
-        output = asyncio.Queue(maxsize=10)
-
-        runner_args = RayQueueRunnerArguments(
-            input=input_queue,
-            output=output,
-        )
-
-        task = asyncio.create_task(
-            self.wrapper(
-                runner_args=runner_args,
-                conversation_frame=payload["conversation_frame"],
-                integration=payload["integration"],
-            )
-        )
-
-        try:
-            while True:
-                msg = await output.get()
-                yield msg
-                if msg is None:
-                    break
-            await task
-        except Exception as e:
-            logger.exception("Task Failer", e)
             pass
 
-        yield None
+    @ray.method
+    async def start(self, payload: dict, socket_url: str, stream_id: bytes):
+        ctx = zmq.asyncio.Context()
+        socket = ctx.socket(zmq.DEALER)
+        socket.setsockopt(zmq.IDENTITY, stream_id)
+        socket.connect(socket_url)
+
+        runner_args = ZeroMqRunnerArguments(socket=socket)
+        await self.wrapper(
+            runner_args=runner_args,
+            conversation_frame=payload["conversation_frame"],
+            integration=payload["integration"],
+        )
 
     @ray.method
     async def release(self):
