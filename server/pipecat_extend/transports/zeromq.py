@@ -184,7 +184,7 @@ class ZeroMqInputTransport(BaseInputTransport):
         try:
             async for message in self._client.receive():
                 if message == "__END__":
-                    await self.push_frame(EndFrame())
+                    await self.push_frame(EndFrame("websocket_disconnect"))
                     break
 
                 if not self._params.serializer:

@@ -209,8 +209,9 @@ async def websocket_endpoint(websocket: WebSocket, voice_agent_id: str):
             "integration": integration,
         }
 
+        queue = asyncio.Queue(50)
         global stream_queues
-        stream_queues[stream_id] = asyncio.Queue(50)
+        stream_queues[stream_id] = queue
 
         async def websocket_to_worker():
             global socket
@@ -218,17 +219,18 @@ async def websocket_endpoint(websocket: WebSocket, voice_agent_id: str):
                 async for chunk in websocket.iter_text():
                     await socket.send_multipart([stream_id, b"", chunk.encode("utf-8")])
             finally:
-                await socket.send_multipart([stream_id, b"", b"__END__"])
+                pass
 
         async def worker_to_websocket():
-            queue = stream_queues[stream_id]
+            try:
+                while True:
+                    payload = await queue.get()
+                    if payload == b"__END__":
+                        break
 
-            while True:
-                payload = await queue.get()
-                if payload == b"__END__":
-                    break
-
-                await websocket.send_bytes(payload)
+                    await websocket.send_bytes(payload)
+            except Exception as e:
+                pass
 
         tasks = [
             asyncio.create_task(websocket_to_worker()),
@@ -245,6 +247,7 @@ async def websocket_endpoint(websocket: WebSocket, voice_agent_id: str):
             await websocket.send_json(end_answer)
             await websocket.close()
 
+        await socket.send_multipart([stream_id, b"", b"__END__"])
         await worker_ref
 
     finally:
