@@ -1,9 +1,10 @@
+from config import Config  # noqa: I001
+
 import asyncio
 import threading
 import uuid
 from contextlib import asynccontextmanager
 
-import ray
 import uvicorn
 import zmq
 import zmq.asyncio
@@ -14,14 +15,13 @@ from pipecat.runner.types import WebSocketRunnerArguments
 from starlette.websockets import WebSocketState
 
 from bot import VoiceBotRunner
-from config import Config
 from db.mongo.connection import init_db
 from db.redis import redisClient
 from pipecat_extend.frame.conversation import ConversationInfoFrame
 from serializers.utils import parse_telephony_websocket
 from services.integration import IntegrationService
 from services.voice_agent import VoiceAgentService
-from worker import Worker
+from zmq_master import ZmqMaster
 
 background_loop = None
 
@@ -34,13 +34,6 @@ def start_event_loop():
 
 
 stream_queues: dict[bytes, asyncio.Queue] = {}
-ctx = zmq.asyncio.Context()
-socket_url = "ipc:///tmp/dealer-router"
-
-socket = ctx.socket(zmq.ROUTER)
-socket.setsockopt(zmq.SNDHWM, 100)
-socket.setsockopt(zmq.RCVHWM, 100)
-socket.bind(socket_url)
 
 
 async def zmq_router_loop():
@@ -69,37 +62,19 @@ def cleanup_stream(stream_id: bytes):
         pass
 
 
-warm_pool = []
-
-
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     thread = threading.Thread(target=start_event_loop, daemon=True)
     thread.start()
 
-    global warm_pool
-    # Connect to Ray cluster or start a local Ray instance
-    if Config.RAY_ADDRESS:
-        ray.init(
-            address=Config.RAY_ADDRESS,
-            dashboard_host="0.0.0.0",
-            dashboard_port=Config.RAY_DASHBOARD_PORT,
-            runtime_env={
-                "excludes": ["*.wav"],
-            },
-        )
-    else:
-        ray.init(
-            dashboard_host="0.0.0.0",
-            dashboard_port=Config.RAY_DASHBOARD_PORT,
-            runtime_env={
-                "excludes": ["*.wav"],
-            },
-        )
+    ctx = zmq.asyncio.Context()
+    global socket, socket_url
+    socket_url = "ipc:///tmp/dealer-router"
 
-    # Create a pool of long-lived workers. Pass any heavy config objects,
-    # but keep them serializable or create/load inside actor init.
-    warm_pool = [Worker.remote() for _ in range(Config.RAY_POOL_SIZE)]
+    socket = ctx.socket(zmq.ROUTER)
+    socket.setsockopt(zmq.SNDHWM, 100)
+    socket.setsockopt(zmq.RCVHWM, 100)
+    socket.bind(socket_url)
 
     # pong = await redisClient.ping()
     # logger.info("Redis connected", pong)
@@ -115,21 +90,6 @@ async def lifespan(app: FastAPI):
     await redisClient.connection_pool.disconnect()
     zmq_task.cancel()
     logger.info("Redis disconnected")
-
-
-async def get_free_actor():
-    global warm_pool
-    try:
-        return warm_pool.pop()
-    except:
-        return None
-
-
-async def add_actor(actor):
-    if not actor:
-        return
-    global warm_pool
-    warm_pool.append(actor)
 
 
 # Initialize FastAPI app with lifespan manager
@@ -160,7 +120,6 @@ def get_health():
 
 @app.websocket("/ws/{voice_agent_id}")
 async def websocket_endpoint(websocket: WebSocket, voice_agent_id: str):
-    worker = None
     stream_id = uuid.uuid4().bytes
     try:
         if not voice_agent_id:
@@ -197,7 +156,7 @@ async def websocket_endpoint(websocket: WebSocket, voice_agent_id: str):
             await voice_agent_runner.run_bot(runner_args, conversation_frame, integration)
             return
 
-        worker = await get_free_actor()
+        worker = zmq_master.has_free()
 
         if not worker:
             logger.warning("not free worker")
@@ -212,7 +171,7 @@ async def websocket_endpoint(websocket: WebSocket, voice_agent_id: str):
         }
 
         queue = asyncio.Queue(50)
-        global stream_queues
+        global stream_queues, socket_url
         stream_queues[stream_id] = queue
 
         async def websocket_to_worker():
@@ -220,6 +179,8 @@ async def websocket_endpoint(websocket: WebSocket, voice_agent_id: str):
             try:
                 async for chunk in websocket.iter_text():
                     await socket.send_multipart([stream_id, b"", chunk.encode("utf-8")])
+            except Exception as e:
+                logger.error(f"error in websocket_to_worker {e}")
             finally:
                 pass
 
@@ -232,14 +193,15 @@ async def websocket_endpoint(websocket: WebSocket, voice_agent_id: str):
 
                     await websocket.send_bytes(payload)
             except Exception as e:
-                pass
+                logger.error(f"error in worker_to_websocket {e}")
 
         tasks = [
             asyncio.create_task(websocket_to_worker()),
             asyncio.create_task(worker_to_websocket()),
         ]
 
-        worker_ref = worker.start.remote(payload, socket_url, stream_id)
+        await zmq_master.start_voicebot(payload, socket_url, stream_id)
+
         done, pending = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
 
         for task in pending:
@@ -250,21 +212,21 @@ async def websocket_endpoint(websocket: WebSocket, voice_agent_id: str):
             await websocket.close()
 
         await socket.send_multipart([stream_id, b"", b"__END__"])
-        await worker_ref
-
     finally:
         cleanup_stream(stream_id)
-        await add_actor(worker)
 
 
 async def main():
+    global zmq_master
     tasks = []
     try:
+        zmq_master = ZmqMaster()
+        await zmq_master.start()
         config = uvicorn.Config(app, host="0.0.0.0", port=3000)
         server = uvicorn.Server(config)
         tasks.append(server.serve())
-
         await asyncio.gather(*tasks)
+        await zmq_master.shutdown()
     except asyncio.CancelledError:
         print("Tasks cancelled (probably due to shutdown).")
 

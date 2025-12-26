@@ -9,7 +9,6 @@ dependencies = [
     "pipecat-ai[deepgram,elevenlabs,google,local-smart-turn-v3,openai,openrouter,runner,sarvam,silero,soundfile,tracing,webrtc,websocket]>=0.0.97",
     "pystache>=0.6.8",
     "pyzmq>=27.1.0",
-    "ray[default]>=2.52.1",
     "redis>=7.1.0",
     "websockets>=15.0.1",
 ]

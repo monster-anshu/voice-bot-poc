@@ -7,6 +7,17 @@ from loguru import logger
 # logger.remove()  # Remove default handler
 # logger.add(sys.stderr, level="INFO")
 
+logger_format = (
+    "<level>(pid={extra[pid]})</level> | "
+    "<green>{time:YYYY-MM-DD HH:mm:ss.SSS}</green> | "
+    "<level>{level: <8}</level> | "
+    "<level>{message}</level> | "
+    "<cyan>{name}</cyan>:<cyan>{function}</cyan>:<cyan>{line}</cyan> | "
+)
+logger.configure(extra={"pid": os.getpid()})  # Default values
+logger.remove()
+logger.add(sys.stderr, format=logger_format)
+
 
 def skip_ssl():
     import os
