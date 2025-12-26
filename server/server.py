@@ -241,11 +241,11 @@ async def websocket_endpoint(websocket: WebSocket, voice_agent_id: str):
         for task in pending:
             task.cancel()
 
-        await worker_ref
-
         if websocket.client_state == WebSocketState.CONNECTED:
             await websocket.send_json(end_answer)
             await websocket.close()
+
+        await worker_ref
 
     finally:
         cleanup_stream(stream_id)

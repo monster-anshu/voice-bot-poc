@@ -20,5 +20,5 @@ class HangupTool(Tool):
 
     async def call(self, params: FunctionCallParams):
         task = self.get_task()
-        await task.queue_frame(EndFrame())
+        await task.queue_frame(EndFrame("hangup_tool"))
         await params.result_callback({"success": True})
