@@ -1,4 +1,3 @@
-import asyncio
 import time
 
 from loguru import logger
@@ -150,8 +149,7 @@ class UsagesObserver(BaseObserver):
 
             case EndFrame() | CancelFrame() | StopFrame() if not self._is_end:
                 self._is_end = True
-                async with asyncio.TaskGroup() as tg:
-                    tg.create_task(self.handle_stop())
+                await self.handle_stop()
 
             case StartFrame() if not self.stt_tokens.start:
                 self.stt_tokens.start = time.time()
