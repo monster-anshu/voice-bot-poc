@@ -51,6 +51,7 @@ class Config:
     # Ray Config
     RAY_POOL_SIZE = int(os.getenv("RAY_POOL_SIZE", 0))
     RAY_ADDRESS = os.getenv("RAY_ADDRESS")
+    RAY_DASHBOARD_PORT = int(os.getenv("RAY_DASHBOARD_PORT", 8265))
 
 
 if __name__ == "__main__":

@@ -83,6 +83,7 @@ async def lifespan(app: FastAPI):
         ray.init(
             address=Config.RAY_ADDRESS,
             dashboard_host="0.0.0.0",
+            dashboard_port=Config.RAY_DASHBOARD_PORT,
             runtime_env={
                 "excludes": ["*.wav"],
             },
@@ -90,6 +91,7 @@ async def lifespan(app: FastAPI):
     else:
         ray.init(
             dashboard_host="0.0.0.0",
+            dashboard_port=Config.RAY_DASHBOARD_PORT,
             runtime_env={
                 "excludes": ["*.wav"],
             },
