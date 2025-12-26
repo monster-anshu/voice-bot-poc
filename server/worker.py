@@ -15,7 +15,7 @@ from pipecat_extend.frame.conversation import ConversationInfoFrame
 from pipecat_extend.transports.types import ZeroMqRunnerArguments
 
 
-@ray.remote(num_cpus=0.2)
+@ray.remote
 class Worker:
     def __init__(self):
         path = certifi.where()
