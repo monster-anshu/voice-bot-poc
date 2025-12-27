@@ -18,7 +18,7 @@ from pipecat_extend.transports.types import ZeroMqRunnerArguments
 
 class ZmqAsyncWorker:
     def __init__(self, router_url: str, worker_id: bytes):
-        # SSL setup (same as before)
+        # SSL setup
         path = certifi.where()
         os.environ["SSL_CERT_FILE"] = path
         os.environ["REQUESTS_CA_BUNDLE"] = path
@@ -26,7 +26,9 @@ class ZmqAsyncWorker:
 
         self.worker_id = worker_id
         self.voice_agent_runner = VoiceBotRunner()
-        self.stop_flag = False  # 🔹 Stop signal
+
+        self.shutdown_event = asyncio.Event()
+        self.tasks: set[asyncio.Task] = set()
 
         # ZMQ setup
         self.ctx = zmq.asyncio.Context.instance()
@@ -35,38 +37,42 @@ class ZmqAsyncWorker:
         self.socket.connect(router_url)
 
         # Catch termination signals
-        signal.signal(signal.SIGTERM, lambda *_: self._signal_stop())
-        signal.signal(signal.SIGINT, lambda *_: self._signal_stop())
+        signal.signal(signal.SIGTERM, lambda *_: self._on_signal())
+        signal.signal(signal.SIGINT, lambda *_: self._on_signal())
 
-    def _signal_stop(self):
+    def _on_signal(self):
         logger.info(f"Worker {self.worker_id.decode()} received shutdown signal")
-        self.stop_flag = True
+        self.shutdown_event.set()
 
     async def setup(self):
         await init_db()
+
         logger.info(f"Worker {self.worker_id.decode()} ready")
-        await self.socket.send_json({"cmd": "ready"})
+        await self.socket.send_multipart([pickle.dumps({"cmd": "ready"})])
+
+        main_task = asyncio.create_task(self.run())
+        self.tasks.add(main_task)
+        await main_task
+        await self._shutdown()
 
     async def run(self):
         try:
-            await self.setup()
+            while not self.shutdown_event.is_set():
+                try:
+                    msg = await asyncio.wait_for(self.socket.recv_multipart(), timeout=1.0)
+                except asyncio.TimeoutError:
+                    continue
 
-            while not self.stop_flag:
-                message = await self.socket.recv_multipart()
-                message = message[0]
-                message = pickle.loads(message)
+                message = pickle.loads(msg[0])
                 cmd = message.get("cmd")
 
                 if cmd == "start":
-                    asyncio.create_task(self._handle_start(message))
+                    task = asyncio.create_task(self._handle_start(message))
+                    self.tasks.add(task)
+                    task.add_done_callback(self.tasks.discard)
 
-        except Exception as e:
-            logger.error(f"error on worker.run {e}")
-        finally:
-            # Cleanup
-            self.socket.close(0)
-            self.ctx.term()
-            logger.info(f"Worker {self.worker_id.decode()} shutdown gracefully")
+        except asyncio.CancelledError:
+            pass
 
     async def _handle_start(self, message: dict):
         payload = message["payload"]
@@ -86,14 +92,26 @@ class ZmqAsyncWorker:
                 conversation_frame=payload["conversation_frame"],
                 integration=payload["integration"],
             )
+        except asyncio.CancelledError:
+            logger.info(f"Bot task {stream_id.decode()} cancelled")
         except Exception:
             logger.exception("Bot Runner failed")
         finally:
             socket.close(0)
-            await self.socket.send_json({"cmd": "done"})
+            await self.socket.send_multipart([pickle.dumps({"cmd": "done"})])
+
+    async def _shutdown(self):
+        logger.info(f"Worker {self.worker_id.decode()} shutting down")
+
+        await asyncio.gather(*self.tasks)
+
+        self.socket.close(0)
+        self.ctx.term()
+
+        logger.info(f"Worker {self.worker_id.decode()} exited cleanly")
 
 
 def start_worker(router_url: str):
-    worker_id = str(os.getpid()).encode("utf-8")
+    worker_id = str(os.getpid()).encode()
     worker = ZmqAsyncWorker(router_url, worker_id)
-    asyncio.run(worker.run())
+    asyncio.run(worker.setup())

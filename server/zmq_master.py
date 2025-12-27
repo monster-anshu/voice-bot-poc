@@ -46,7 +46,7 @@ class ZmqMaster:
         """Receive messages from workers"""
         while not self._stop_event.is_set():
             worker_id, raw = await self.socket.recv_multipart()
-            msg = zmq.utils.jsonapi.loads(raw)
+            msg = pickle.loads(raw)
 
             cmd = msg.get("cmd")
 
