@@ -10,7 +10,6 @@ from loguru import logger
 from pipecat.frames.frames import (
     CancelFrame,
     EndFrame,
-    ErrorFrame,
     Frame,
     InterruptionFrame,
     StartFrame,
@@ -56,7 +55,7 @@ class MurfTTSService(AudioContextWordTTSService):
             multi_native_locale: Language for generated audio in Gen2 model (e.g., "en-US", "en-UK").
             model: The model to use for audio output. Defaults to "FALCON".
                       Currently supports "FALCON" and "GEN2".
-            sample_rate: The sample rate for audio output. Valid values: 8000, 24000, 44100, 48000.
+            sample_rate: The sample rate for audio output. Valid values: 8000, 16000, 24000, 44100, 48000.
                         Defaults to 44100.
             channel_type: The channel type for audio output. Valid values: MONO, STEREO. Defaults to "MONO".
             format: The audio format for output. Valid values: MP3, WAV, FLAC, ALAW, ULAW, PCM, OGG.
@@ -85,7 +84,7 @@ class MurfTTSService(AudioContextWordTTSService):
         @field_validator("sample_rate")
         @classmethod
         def validate_sample_rate(cls, v: Optional[int]) -> Optional[int]:
-            valid_rates = [8000, 24000, 44100, 48000]
+            valid_rates = [8000, 16000, 24000, 44100, 48000]
             if v is not None and v not in valid_rates:
                 raise ValueError(f"sample_rate must be one of {valid_rates}, got {v}")
             return v
@@ -296,7 +295,7 @@ class MurfTTSService(AudioContextWordTTSService):
         except Exception as e:
             logger.error(f"{self} initialization error: {e}")
             self._websocket = None
-            await self._report_error(ErrorFrame(f"{self} connection error: {e}"))
+            await self.push_error(error_msg=f"{self} connection error: {e}", exception=e)
 
     async def _disconnect_websocket(self) -> None:
         """Disconnect from Murf websocket."""
@@ -361,7 +360,9 @@ class MurfTTSService(AudioContextWordTTSService):
                     )
             except Exception as e:
                 logger.error(f"{self} error processing message: {e}")
-                await self._report_error(ErrorFrame(f"{self} error processing message: {e}"))
+                await self.push_error(
+                    error_msg=f"{self} error processing message: {e}", exception=e
+                )
 
     async def _receive_messages(self) -> None:
         """Receive and process messages from Murf WebSocket."""
@@ -392,10 +393,11 @@ class MurfTTSService(AudioContextWordTTSService):
             return
 
         if "error" in data:
-            logger.error(f"{self} error: {data['error']}")
+            error_msg = f"{self} error: {data['error']}"
+            logger.error(error_msg)
             await self.push_frame(TTSStoppedFrame())
             await self.stop_all_metrics()
-            await self.push_error(ErrorFrame(f"{self} error: {data['error']}"))
+            await self.push_error(error_msg=error_msg)
             await self.remove_audio_context(received_ctx_id)
             self._context_id = None
             return
@@ -489,7 +491,8 @@ class MurfTTSService(AudioContextWordTTSService):
             # Generate text frame for assistant aggregator
             # Note: Murf TTS uses AudioContextWordTTSService for audio context management
             # but does not provide word-level timestamp alignment
-            yield TTSTextFrame(text, aggregated_by="word")
+
+            yield TTSTextFrame(text, aggregated_by="sentence")
 
             voice_config_msg = self._build_voice_config_message(text, is_last=True)
 
@@ -500,7 +503,7 @@ class MurfTTSService(AudioContextWordTTSService):
                 logger.debug(f"{self} voice config message: {voice_config_msg}")
             except Exception as e:
                 logger.error(f"{self} error sending message: {e}")
-                await self._report_error(ErrorFrame(f"{self} error sending message: {e}"))
+                await self.push_error(error_msg=f"{self} error sending message: {e}", exception=e)
                 yield TTSStoppedFrame()
                 await self.stop_all_metrics()
                 self._context_id = None
@@ -508,7 +511,7 @@ class MurfTTSService(AudioContextWordTTSService):
 
         except Exception as e:
             logger.error(f"{self} exception: {e}")
-            await self._report_error(ErrorFrame(f"{self} error: {e}"))
+            await self.push_error(error_msg=f"{self} error: {e}", exception=e)
             yield TTSStoppedFrame()
             await self.stop_all_metrics()
 

@@ -85,9 +85,9 @@ class ZmqAsyncWorker:
         socket.connect(socket_url)
 
         runner_args = ZeroMqRunnerArguments(socket=socket)
-
+        success_execution = False
         try:
-            await self.voice_agent_runner.run_bot(
+            success_execution = await self.voice_agent_runner.run_bot(
                 runner_args=runner_args,
                 conversation_frame=payload["conversation_frame"],
                 integration=payload["integration"],
@@ -97,6 +97,8 @@ class ZmqAsyncWorker:
         except Exception:
             logger.exception("Bot Runner failed")
         finally:
+            if not success_execution:
+                await socket.send_multipart([b"", b"__END__"])
             socket.close(0)
             await self.socket.send_multipart([pickle.dumps({"cmd": "done"})])
 

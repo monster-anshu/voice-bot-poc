@@ -266,6 +266,7 @@ class VoiceBotRunner:
 
         await task.queue_frame(conversation_frame)
         await runner.run(task)
+        return True
 
 
 async def bot(runner_args: SmallWebRTCRunnerArguments):
