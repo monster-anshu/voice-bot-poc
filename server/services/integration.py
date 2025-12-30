@@ -91,7 +91,7 @@ class IntegrationService:
         voice_agent = VoiceAgent(
             tools=[],
             stt=sarvam_stt,
-            llm=gemini_llm,
+            llm=openai_llm,
             tts=cartesia_tts,
             pre_def_func=VoiceAgent.PreDefinedFunctionConfig(end_call=True),
             user_id=4663,
