@@ -1,3 +1,7 @@
+from config import Config
+
+Config()
+
 import pystache
 from loguru import logger
 from pipecat.adapters.schemas.tools_schema import ToolsSchema

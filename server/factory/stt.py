@@ -3,7 +3,6 @@ from pipecat.services.elevenlabs.stt import CommitStrategy, ElevenLabsRealtimeST
 from pipecat.services.sarvam.stt import SarvamSTTService
 from pipecat.services.stt_service import STTService
 
-from config import Config
 from db.mongo.default_integrations import DefaultIntegration
 from db.mongo.voice_agent import VoiceAgent
 

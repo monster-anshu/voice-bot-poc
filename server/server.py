@@ -1,4 +1,6 @@
-from config import Config  # noqa: I001
+from config import Config
+
+Config()
 
 import asyncio
 import threading

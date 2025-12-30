@@ -16,7 +16,7 @@ logger_format = (
 )
 logger.configure(extra={"pid": os.getpid()})  # Default values
 logger.remove()
-logger.add(sys.stderr, format=logger_format)
+logger.add(sys.stdout, format=logger_format)
 
 
 def skip_ssl():
