@@ -4,7 +4,7 @@ from pipecat.adapters.schemas.tools_schema import ToolsSchema
 from pipecat.audio.mixers.soundfile_mixer import SoundfileMixer
 from pipecat.audio.turn.smart_turn.local_smart_turn_v3 import LocalSmartTurnAnalyzerV3
 from pipecat.audio.vad.silero import SileroVADAnalyzer, VADParams
-from pipecat.frames.frames import LLMRunFrame, TTSSpeakFrame
+from pipecat.frames.frames import LLMRunFrame, LLMTextFrame, TTSSpeakFrame
 from pipecat.pipeline.pipeline import Pipeline
 from pipecat.pipeline.runner import PipelineRunner
 from pipecat.pipeline.task import PipelineParams, PipelineTask
@@ -171,6 +171,7 @@ class VoiceBotRunner:
         user_tools = create_tools(
             get_task=get_task,
             tool_definations=agent_config.tools_definations,
+            predefine_func=agent_config.pre_def_func,
         )
         standard_tools = []
         for tool in user_tools:
@@ -250,6 +251,10 @@ class VoiceBotRunner:
                 role = "system"
                 messages.append({"role": role, "content": "Start the conversation"})
                 await task.queue_frames([LLMRunFrame()])
+            elif agent_config.llm.first_message_mode == "static":
+                message = agent_config.llm.first_message or ""
+                messages.append({"role": "assistant", "content": message})
+                await task.queue_frames([LLMTextFrame(message), TTSSpeakFrame(message)])
 
         @transport.event_handler("on_client_disconnected")
         async def on_client_disconnected(transport, client):
@@ -282,6 +287,7 @@ async def bot(runner_args: SmallWebRTCRunnerArguments):
         voice_agent=voice_agent,
         stream_id=webrtc_connection.pc_id + "_STREAM",
         user_id=voice_agent.user_id,
+        custom_params=dict(),
     )
 
     # logger.remove()  # Remove default handler

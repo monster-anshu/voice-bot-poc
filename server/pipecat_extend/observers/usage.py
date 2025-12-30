@@ -79,6 +79,7 @@ class UsagesObserver(BaseObserver):
 
         if (
             not self._voice_agent.structured_data
+            or not self._voice_agent.structured_data.enabled
             or not self._voice_agent.structured_data.prompt.strip()
         ):
             return

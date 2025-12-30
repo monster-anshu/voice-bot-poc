@@ -1,4 +1,4 @@
-from typing import List, Optional
+from typing import List, Literal, Optional
 
 from beanie import Document, PydanticObjectId
 from pydantic import BaseModel, Field
@@ -11,6 +11,7 @@ from .voice_agent_tool import JsonSchemaObject, VoiceAgentTool
 class StructuredData(BaseModel):
     prompt: str = SYSTEM_PROMPT
     ds_schema: JsonSchemaObject = SAMPLE_JSON_SCHEMA
+    enabled: bool = False
 
 
 class VoiceAgent(Document):
@@ -20,7 +21,8 @@ class VoiceAgent(Document):
         api_key: str | None = None
         max_tokens: int = 1000
         temperature: float = 0.7
-        first_message_mode: str = "system"
+        first_message_mode: Literal["system", "static"] = "system"
+        first_message: str | None = None
         system_prompt: Optional[str] = ""
 
     class TTSConfig(BaseModel):
@@ -42,7 +44,7 @@ class VoiceAgent(Document):
     tts: TTSConfig
     stt: STTConfig
     tools: List[PydanticObjectId] = Field(default_factory=list)
-    pre_def_func: PreDefinedFunctionConfig
+    pre_def_func: PreDefinedFunctionConfig = Field(default_factory=PreDefinedFunctionConfig)
     structured_data: Optional[StructuredData] = Field(default_factory=StructuredData)
 
     tools_definations: List[VoiceAgentTool] = Field(default_factory=list)

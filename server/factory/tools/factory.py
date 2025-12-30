@@ -1,3 +1,4 @@
+from db.mongo.voice_agent import VoiceAgent
 from db.mongo.voice_agent_tool import VoiceAgentTool
 
 from .api_tool import ApiTool
@@ -47,13 +48,17 @@ def create_tool(
 def create_tools(
     tool_definations: list[VoiceAgentTool],
     get_task: GetTaskType,
+    predefine_func: VoiceAgent.PreDefinedFunctionConfig = VoiceAgent.PreDefinedFunctionConfig(),
 ):
     tools: list[Tool] = []
-    hangup_tool = HangupTool(
-        name="hangup_call",
-        description="Hang up the active call.",
-        get_task=get_task,
-    )
+    if predefine_func.end_call:
+        hangup_tool = HangupTool(
+            name="hangup_call",
+            description="Hangs up the active call and stops any further call processing.",
+            get_task=get_task,
+        )
+        tools.append(hangup_tool)
+
     # context_tool = ContextUpdateTool(
     #     name="update_context",
     #     description="All context updates for this turn MUST be included in this single object.",
@@ -62,10 +67,9 @@ def create_tools(
     # )
     # tools.append(context_tool)
 
-    tools.append(hangup_tool)
-
     for item in tool_definations:
         tool = create_tool(item, get_task)
         if tool:
             tools.append(tool)
+
     return tools

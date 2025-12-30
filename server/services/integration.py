@@ -57,9 +57,15 @@ class IntegrationService:
             voice_id="hitesh",
         )
 
+        cartesia_tts = VoiceAgent.TTSConfig(
+            provider="cartesia",
+            model="sonic-3",
+            voice_id="6303e5fb-a0a7-48f9-bb1a-dd42c216dc5d",
+        )
+
         gemini_llm = VoiceAgent.LLMConfig(
             provider="google",
-            model="gemini-2.0-flash",
+            model="gemini-2.5-flash",
         )
 
         openai_llm = VoiceAgent.LLMConfig(
@@ -85,8 +91,8 @@ class IntegrationService:
         voice_agent = VoiceAgent(
             tools=[],
             stt=sarvam_stt,
-            llm=openai_llm,
-            tts=murf_tts,
+            llm=gemini_llm,
+            tts=cartesia_tts,
             pre_def_func=VoiceAgent.PreDefinedFunctionConfig(end_call=True),
             user_id=4663,
         )
@@ -138,6 +144,11 @@ class IntegrationService:
                 type="stt",
                 api_key=Config.ELEVENLABS_API_KEY,
             ),
+            ("cartesia", "tts"): DefaultIntegration(
+                provider="cartesia",
+                type="tts",
+                api_key=Config.CARTESIA_API_KEY,
+            ),
         }
 
         def pick(provider: str, type_: str):
@@ -187,5 +198,7 @@ class IntegrationService:
 
         voice_agent.tools_definations = TOOLS_CONFIG
         voice_agent.llm.system_prompt = "You are a helpful AI."
+        voice_agent.llm.first_message_mode = "system"
+        voice_agent.llm.first_message = "Hello, How can I help you today ?"
 
         return voice_agent, integration

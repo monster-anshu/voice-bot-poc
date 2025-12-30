@@ -45,6 +45,8 @@ class Config:
     OPEN_AI_KEY = os.getenv("OPEN_AI_KEY")
     MURF_API_KEY = os.getenv("MURF_API_KEY")
     OPEN_ROUTER_API_KEY = os.getenv("OPEN_ROUTER_API_KEY")
+    CARTESIA_API_KEY = os.getenv("CARTESIA_API_KEY")
+
     ENCRYPTION_KEY = os.getenv("ENCRYPTION_KEY")
 
     # Redis
