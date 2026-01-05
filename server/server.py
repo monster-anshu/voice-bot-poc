@@ -88,8 +88,8 @@ async def lifespan(app: FastAPI):
 
     yield
 
-    await redisClient.aclose()
-    await redisClient.connection_pool.disconnect()
+    # await redisClient.aclose()
+    # await redisClient.connection_pool.disconnect()
     zmq_task.cancel()
     logger.info("Redis disconnected")
 

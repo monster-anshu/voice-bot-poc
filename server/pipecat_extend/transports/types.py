@@ -9,9 +9,3 @@ from pipecat.runner.types import RunnerArguments
 @dataclass
 class ZeroMqRunnerArguments(RunnerArguments):
     socket: zmq.asyncio.Socket
-
-
-@dataclass
-class AsyncIOQueueRunnerArguments(RunnerArguments):
-    input: asyncio.Queue
-    output: asyncio.Queue

@@ -37,11 +37,7 @@ from factory.tts import create_tts_service
 from factory.types import Integration
 from pipecat_extend.frame.conversation import ConversationInfoFrame
 from pipecat_extend.observers.usage import UsagesObserver
-from pipecat_extend.transports.asyncio_queue import AsyncIoQueueParams, AsyncIoQueueTransport
-from pipecat_extend.transports.types import (
-    AsyncIOQueueRunnerArguments,
-    ZeroMqRunnerArguments,
-)
+from pipecat_extend.transports.types import ZeroMqRunnerArguments
 from pipecat_extend.transports.zeromq import ZeroMqParams, ZeroMqTransport
 from serializers.acefone import AcefoneFrameSerializer
 from services.integration import IntegrationService
@@ -109,21 +105,6 @@ class VoiceBotRunner:
                 transport = ZeroMqTransport(
                     socket=runner_args.socket,
                     params=ZeroMqParams(
-                        audio_in_enabled=True,
-                        audio_out_enabled=True,
-                        serializer=serializer,
-                        turn_analyzer=self.turn_analyzer,
-                        vad_analyzer=self.vad_analyzer,
-                        audio_out_mixer=audio_out_mixer,
-                        audio_in_filter=self.audio_in_filter,
-                    ),
-                )
-
-            case AsyncIOQueueRunnerArguments():
-                transport = AsyncIoQueueTransport(
-                    input=runner_args.input,
-                    output=runner_args.output,
-                    params=AsyncIoQueueParams(
                         audio_in_enabled=True,
                         audio_out_enabled=True,
                         serializer=serializer,
@@ -225,15 +206,18 @@ class VoiceBotRunner:
                 context_aggregator.assistant(),
             ]
         )
+        pipelineParams = PipelineParams(
+            enable_metrics=True,
+            enable_usage_metrics=True,
+        )
+
+        if isinstance(transport, ZeroMqTransport):
+            pipelineParams.audio_in_sample_rate = 8000
+            pipelineParams.audio_out_sample_rate = 8000
 
         task = PipelineTask(
             pipeline,
-            params=PipelineParams(
-                enable_metrics=True,
-                enable_usage_metrics=True,
-                # audio_in_sample_rate=8000,
-                # audio_out_sample_rate=8000,
-            ),
+            params=pipelineParams,
             observers=[
                 RTVIObserver(rtvi),
                 UsagesObserver(
