@@ -1,6 +1,8 @@
-import redis.asyncio as redis
-
 from config import Config
+
+Config()
+
+import redis.asyncio as redis
 
 redisClient = redis.Redis(
     host=Config.REDIS_CACHE_HOST,

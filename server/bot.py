@@ -1,10 +1,14 @@
+from config import Config
+
+Config()
+
 import pystache
 from loguru import logger
 from pipecat.adapters.schemas.tools_schema import ToolsSchema
 from pipecat.audio.mixers.soundfile_mixer import SoundfileMixer
 from pipecat.audio.turn.smart_turn.local_smart_turn_v3 import LocalSmartTurnAnalyzerV3
 from pipecat.audio.vad.silero import SileroVADAnalyzer, VADParams
-from pipecat.frames.frames import LLMRunFrame, TTSSpeakFrame
+from pipecat.frames.frames import LLMRunFrame, LLMTextFrame, TTSSpeakFrame
 from pipecat.pipeline.pipeline import Pipeline
 from pipecat.pipeline.runner import PipelineRunner
 from pipecat.pipeline.task import PipelineParams, PipelineTask
@@ -33,13 +37,7 @@ from factory.tts import create_tts_service
 from factory.types import Integration
 from pipecat_extend.frame.conversation import ConversationInfoFrame
 from pipecat_extend.observers.usage import UsagesObserver
-from pipecat_extend.transports.asyncio_queue import AsyncIoQueueParams, AsyncIoQueueTransport
-from pipecat_extend.transports.ray_queue import RayQueueParams, RayQueueTransport
-from pipecat_extend.transports.types import (
-    AsyncIOQueueRunnerArguments,
-    RayQueueRunnerArguments,
-    ZeroMqRunnerArguments,
-)
+from pipecat_extend.transports.types import ZeroMqRunnerArguments
 from pipecat_extend.transports.zeromq import ZeroMqParams, ZeroMqTransport
 from serializers.acefone import AcefoneFrameSerializer
 from services.integration import IntegrationService
@@ -117,36 +115,6 @@ class VoiceBotRunner:
                     ),
                 )
 
-            case AsyncIOQueueRunnerArguments():
-                transport = AsyncIoQueueTransport(
-                    input=runner_args.input,
-                    output=runner_args.output,
-                    params=AsyncIoQueueParams(
-                        audio_in_enabled=True,
-                        audio_out_enabled=True,
-                        serializer=serializer,
-                        turn_analyzer=self.turn_analyzer,
-                        vad_analyzer=self.vad_analyzer,
-                        audio_out_mixer=audio_out_mixer,
-                        audio_in_filter=self.audio_in_filter,
-                    ),
-                )
-
-            case RayQueueRunnerArguments():
-                transport = RayQueueTransport(
-                    input=runner_args.input,
-                    output=runner_args.output,
-                    params=RayQueueParams(
-                        audio_in_enabled=True,
-                        audio_out_enabled=True,
-                        serializer=serializer,
-                        turn_analyzer=self.turn_analyzer,
-                        vad_analyzer=self.vad_analyzer,
-                        audio_out_mixer=audio_out_mixer,
-                        audio_in_filter=self.audio_in_filter,
-                    ),
-                )
-
         if not transport:
             raise RuntimeError("Invalid Transport")
 
@@ -188,6 +156,7 @@ class VoiceBotRunner:
         user_tools = create_tools(
             get_task=get_task,
             tool_definations=agent_config.tools_definations,
+            predefine_func=agent_config.pre_def_func,
         )
         standard_tools = []
         for tool in user_tools:
@@ -237,15 +206,18 @@ class VoiceBotRunner:
                 context_aggregator.assistant(),
             ]
         )
+        pipelineParams = PipelineParams(
+            enable_metrics=True,
+            enable_usage_metrics=True,
+        )
+
+        if isinstance(transport, ZeroMqTransport):
+            pipelineParams.audio_in_sample_rate = 8000
+            pipelineParams.audio_out_sample_rate = 8000
 
         task = PipelineTask(
             pipeline,
-            params=PipelineParams(
-                enable_metrics=True,
-                enable_usage_metrics=True,
-                # audio_in_sample_rate=8000,
-                # audio_out_sample_rate=8000,
-            ),
+            params=pipelineParams,
             observers=[
                 RTVIObserver(rtvi),
                 UsagesObserver(
@@ -267,6 +239,10 @@ class VoiceBotRunner:
                 role = "system"
                 messages.append({"role": role, "content": "Start the conversation"})
                 await task.queue_frames([LLMRunFrame()])
+            elif agent_config.llm.first_message_mode == "static":
+                message = agent_config.llm.first_message or ""
+                messages.append({"role": "assistant", "content": message})
+                await task.queue_frames([LLMTextFrame(message), TTSSpeakFrame(message)])
 
         @transport.event_handler("on_client_disconnected")
         async def on_client_disconnected(transport, client):
@@ -283,6 +259,7 @@ class VoiceBotRunner:
 
         await task.queue_frame(conversation_frame)
         await runner.run(task)
+        return True
 
 
 async def bot(runner_args: SmallWebRTCRunnerArguments):
@@ -298,6 +275,7 @@ async def bot(runner_args: SmallWebRTCRunnerArguments):
         voice_agent=voice_agent,
         stream_id=webrtc_connection.pc_id + "_STREAM",
         user_id=voice_agent.user_id,
+        custom_params=dict(),
     )
 
     # logger.remove()  # Remove default handler

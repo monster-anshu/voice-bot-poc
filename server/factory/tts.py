@@ -1,3 +1,4 @@
+from pipecat.services.cartesia.tts import CartesiaTTSService
 from pipecat.services.deepgram.tts import DeepgramTTSService
 from pipecat.services.sarvam.tts import SarvamTTSService
 from pipecat.services.tts_service import TTSService
@@ -9,6 +10,14 @@ from pipecat_extend.services.murf.tts import MurfTTSService
 
 def create_tts_service(config: VoiceAgent.TTSConfig, integration: DefaultIntegration):
     tts_service: TTSService | None = None
+
+    if config.provider == "cartesia":
+        tts_service = CartesiaTTSService(
+            api_key=integration.api_key,
+            model=config.model,
+            voice_id=config.voice_id,
+            params=CartesiaTTSService.InputParams(),
+        )
 
     if config.provider == "sarvam":
         tts_service = SarvamTTSService(
