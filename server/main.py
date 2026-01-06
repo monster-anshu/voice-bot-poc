@@ -1,0 +1,27 @@
+from config import Config
+
+Config()
+
+import asyncio
+
+import uvicorn
+
+from api.app import create_app
+from state import runtime
+from state.zmq_master import ZmqMaster
+
+
+async def main():
+    runtime.zmq_master = ZmqMaster()
+    await runtime.zmq_master.start()
+
+    app = create_app()
+    config = uvicorn.Config(app, host="0.0.0.0", port=3000)
+    server = uvicorn.Server(config)
+
+    await server.serve()
+    await runtime.zmq_master.shutdown()
+
+
+if __name__ == "__main__":
+    asyncio.run(main())

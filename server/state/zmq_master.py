@@ -1,7 +1,3 @@
-from config import Config
-
-Config()
-
 import asyncio
 import multiprocessing as mp
 import pickle
@@ -10,6 +6,7 @@ import zmq
 import zmq.asyncio
 from loguru import logger
 
+from config import Config
 from worker import start_worker
 
 mp.set_start_method("spawn", force=True)

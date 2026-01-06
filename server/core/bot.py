@@ -1,7 +1,3 @@
-from config import Config
-
-Config()
-
 import pystache
 from loguru import logger
 from pipecat.adapters.schemas.tools_schema import ToolsSchema
@@ -27,9 +23,6 @@ from pipecat.transports.smallwebrtc.connection import SmallWebRTCConnection
 from pipecat.transports.smallwebrtc.transport import SmallWebRTCTransport
 from pipecat.transports.websocket.fastapi import FastAPIWebsocketParams, FastAPIWebsocketTransport
 
-from db.mongo.connection import init_db
-
-# Config
 from factory.llm import create_llm_service
 from factory.stt import create_stt_service
 from factory.tools.factory import create_tools
@@ -259,36 +252,3 @@ class VoiceBotRunner:
         await task.queue_frame(conversation_frame)
         await runner.run(task)
         return True
-
-
-async def bot(runner_args: SmallWebRTCRunnerArguments):
-    """Main bot entry point."""
-    await init_db()
-    integration_service = IntegrationService()
-    voice_agent, integration = await integration_service.get_static_integration()
-
-    webrtc_connection: SmallWebRTCConnection = runner_args.webrtc_connection
-
-    conversation_frame = ConversationInfoFrame(
-        id=webrtc_connection.pc_id,
-        voice_agent=voice_agent,
-        stream_id=webrtc_connection.pc_id + "_STREAM",
-        user_id=voice_agent.user_id,
-        custom_params=dict(),
-    )
-
-    # logger.remove()  # Remove default handler
-    # logger.add(sys.stderr, level="INFO")
-
-    await voice_agent_runner.run_bot(
-        runner_args=runner_args,
-        conversation_frame=conversation_frame,
-        integration=integration,
-    )
-
-
-if __name__ == "__main__":
-    from pipecat.runner.run import main
-
-    voice_agent_runner = VoiceBotRunner()
-    main()

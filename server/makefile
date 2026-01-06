@@ -5,7 +5,7 @@
 APP_NAME := fastapi-pipecat-ray
 PYTHON := python3.12
 VENV := .venv
-SERVER := server.py
+SERVER := main.py
 
 # ============================
 # Default Target

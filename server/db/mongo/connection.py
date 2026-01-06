@@ -1,9 +1,7 @@
-from config import Config
-
-Config()
-
 from beanie import init_beanie
 from pymongo import AsyncMongoClient
+
+from config import Config
 
 from .default_integrations import DefaultIntegration
 from .token_usages import TokenUsages
