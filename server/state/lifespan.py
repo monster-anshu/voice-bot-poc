@@ -19,7 +19,7 @@ coturn_server = IceServer(
 )
 
 small_webrtc_handler = SmallWebRTCRequestHandler(
-    ice_servers=coturn_server,
+    ice_servers=[coturn_server],
 )
 
 
