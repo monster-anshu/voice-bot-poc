@@ -67,7 +67,20 @@ async def parse_telephony_websocket(websocket: WebSocket):
         # Extract provider-specific data
         if transport_type == "twilio":
             start_data = call_data_raw.get("start", {})
-            body_data = start_data.get("customParameters", {})
+            body_data = start_data.get("customParameters", {}) or {}
+            direction = start_data.get("direction")
+
+            body_data["customer_number"] = (
+                start_data.get("from", None)
+                if direction == "inbound"
+                else start_data.get("to", None)
+            )
+            body_data["did_number"] = (
+                start_data.get("to", None)
+                if direction == "inbound"
+                else start_data.get("from", None)
+            )
+            body_data["call_id"] = start_data.get("callSid")
             call_data = {
                 "stream_id": start_data.get("streamSid"),
                 "call_id": start_data.get("callSid"),
