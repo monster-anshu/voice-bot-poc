@@ -126,10 +126,9 @@ class VoiceBotRunner:
         conversation_frame: ConversationInfoFrame,
         integration: Integration,
     ):
+        logger.info("Starting bot")
         transport = self.prepare_transport(runner_args, conversation_frame)
 
-        """Main bot logic."""
-        logger.info("Starting bot")
         agent_config = conversation_frame.voice_agent
 
         # Speech-to-Text service

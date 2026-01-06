@@ -10,10 +10,15 @@ from contextlib import asynccontextmanager
 import uvicorn
 import zmq
 import zmq.asyncio
-from fastapi import FastAPI, WebSocket, status
+from fastapi import BackgroundTasks, FastAPI, WebSocket, status
 from fastapi.middleware.cors import CORSMiddleware
 from loguru import logger
-from pipecat.runner.types import WebSocketRunnerArguments
+from pipecat.runner.types import SmallWebRTCRunnerArguments, WebSocketRunnerArguments
+from pipecat.transports.smallwebrtc.request_handler import (
+    SmallWebRTCPatchRequest,
+    SmallWebRTCRequest,
+    SmallWebRTCRequestHandler,
+)
 from starlette.websockets import WebSocketState
 
 from bot import VoiceBotRunner
@@ -26,6 +31,9 @@ from services.voice_agent import VoiceAgentService
 from zmq_master import ZmqMaster
 
 background_loop = None
+
+# Initialize the SmallWebRTC request handler
+small_webrtc_handler: SmallWebRTCRequestHandler = SmallWebRTCRequestHandler()
 
 
 def start_event_loop():
@@ -91,7 +99,7 @@ async def lifespan(app: FastAPI):
     # await redisClient.aclose()
     # await redisClient.connection_pool.disconnect()
     zmq_task.cancel()
-    logger.info("Redis disconnected")
+    await small_webrtc_handler.close()
 
 
 # Initialize FastAPI app with lifespan manager
@@ -121,7 +129,11 @@ def get_health():
 
 
 @app.websocket("/ws/{voice_agent_id}")
-async def websocket_endpoint(websocket: WebSocket, voice_agent_id: str):
+async def websocket_endpoint(
+    websocket: WebSocket,
+    voice_agent_id: str,
+    background_tasks: BackgroundTasks,
+):
     stream_id = uuid.uuid4().bytes
     try:
         if not voice_agent_id:
@@ -156,6 +168,7 @@ async def websocket_endpoint(websocket: WebSocket, voice_agent_id: str):
         if False:
             runner_args = WebSocketRunnerArguments(websocket=websocket)
             await voice_agent_runner.run_bot(runner_args, conversation_frame, integration)
+
             return
 
         worker = zmq_master.has_free()
@@ -216,6 +229,65 @@ async def websocket_endpoint(websocket: WebSocket, voice_agent_id: str):
         await socket.send_multipart([stream_id, b"", b"__END__"])
     finally:
         cleanup_stream(stream_id)
+
+
+@app.post("/api/offer")
+async def offer(
+    request: SmallWebRTCRequest,
+    background_tasks: BackgroundTasks,
+    voice_agent_id=None,
+):
+    call_id = str(uuid.uuid4())
+
+    """Handle WebRTC offer requests via SmallWebRTCRequestHandler."""
+    if not voice_agent_id:
+        return
+
+    voice_agent = await voice_agent_service.getById(id=voice_agent_id)
+
+    if voice_agent is None:
+        return
+
+    integration = await integration_service.get_credentials(voice_agent=voice_agent)
+
+    conversation_frame = ConversationInfoFrame(
+        id=call_id,
+        voice_agent=voice_agent,
+        stream_id=call_id + "_STREAM",
+        user_id=voice_agent.user_id,
+        custom_params=dict(),
+    )
+
+    # Prepare runner arguments with the callback to run your bot
+    async def webrtc_connection_callback(connection):
+        runner_args = SmallWebRTCRunnerArguments(webrtc_connection=connection)
+        background_tasks.add_task(
+            voice_agent_runner.run_bot,
+            runner_args,
+            conversation_frame,
+            integration,
+        )
+
+    # Delegate handling to SmallWebRTCRequestHandler
+    answer = await small_webrtc_handler.handle_web_request(
+        request=request,
+        webrtc_connection_callback=webrtc_connection_callback,
+    )
+
+    return answer
+
+
+@app.patch("/api/offer")
+async def ice_candidate(
+    request: SmallWebRTCPatchRequest,
+    voice_agent_id=None,
+):
+    logger.debug(f"Received patch request: {request}")
+    if not voice_agent_id:
+        return {"status": False}
+
+    await small_webrtc_handler.handle_patch_request(request)
+    return {"status": "success"}
 
 
 async def main():
