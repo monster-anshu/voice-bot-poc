@@ -5,6 +5,7 @@ from contextlib import asynccontextmanager
 import zmq
 import zmq.asyncio
 from loguru import logger
+from pipecat.transports.smallwebrtc.connection import IceServer, SmallWebRTCConnection
 from pipecat.transports.smallwebrtc.request_handler import SmallWebRTCRequestHandler
 
 from db.mongo.connection import init_db
@@ -13,7 +14,13 @@ from state import runtime
 from .event_loop import start_event_loop
 from .zmq_router import zmq_router_loop
 
-small_webrtc_handler = SmallWebRTCRequestHandler()
+coturn_server = IceServer(
+    urls=["turn:129.154.238.126:3478"], username="webrtc", credential="strongpassword"
+)
+
+small_webrtc_handler = SmallWebRTCRequestHandler(
+    ice_servers=coturn_server,
+)
 
 
 @asynccontextmanager
