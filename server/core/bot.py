@@ -19,7 +19,6 @@ from pipecat.runner.types import (
     WebSocketRunnerArguments,
 )
 from pipecat.transports.base_transport import TransportParams
-from pipecat.transports.smallwebrtc.connection import SmallWebRTCConnection
 from pipecat.transports.smallwebrtc.transport import SmallWebRTCTransport
 from pipecat.transports.websocket.fastapi import FastAPIWebsocketParams, FastAPIWebsocketTransport
 
@@ -33,7 +32,6 @@ from pipecat_extend.observers.usage import UsagesObserver
 from pipecat_extend.transports.types import ZeroMqRunnerArguments
 from pipecat_extend.transports.zeromq import ZeroMqParams, ZeroMqTransport
 from serializers.acefone import AcefoneFrameSerializer
-from services.integration import IntegrationService
 
 
 class VoiceBotRunner:

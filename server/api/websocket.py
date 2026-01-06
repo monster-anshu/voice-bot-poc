@@ -2,6 +2,7 @@ import asyncio
 import uuid
 
 from fastapi import APIRouter, BackgroundTasks, WebSocket, status
+from loguru import logger
 from pipecat.runner.types import WebSocketRunnerArguments
 from starlette.websockets import WebSocketState
 
@@ -44,11 +45,25 @@ async def websocket_endpoint(
             custom_params=call_data.get("body", {}),
         )
 
+        end_answer = {
+            "event": "end",
+            "streamSid": conversation.stream_id,
+            "call_id": conversation.id,
+        }
+
         integration = await integration_service.get_credentials(voice_agent)
 
         if False:
             runner_args = WebSocketRunnerArguments(websocket=websocket)
             await runner.run_bot(runner_args, conversation, integration)
+            return
+
+        worker = runtime.zmq_master.has_free()
+
+        if not worker:
+            logger.warning("not free worker")
+            await websocket.send_json(end_answer)
+            await websocket.close()
             return
 
         queue = asyncio.Queue(50)
@@ -80,10 +95,16 @@ async def websocket_endpoint(
             stream_id,
         )
 
-        await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+        done, pending = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+
+        for task in pending:
+            task.cancel()
 
         if websocket.client_state == WebSocketState.CONNECTED:
+            await websocket.send_json(end_answer)
             await websocket.close()
+
+        await runtime.socket.send_multipart([stream_id, b"", b"__END__"])
 
     finally:
         cleanup_stream(stream_id)

@@ -7,7 +7,8 @@ import zmq.asyncio
 from loguru import logger
 
 from config import Config
-from worker import start_worker
+
+from .worker import start_worker
 
 mp.set_start_method("spawn", force=True)
 

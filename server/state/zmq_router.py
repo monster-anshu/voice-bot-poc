@@ -1,7 +1,5 @@
 import asyncio
 
-import zmq
-import zmq.asyncio
 from loguru import logger
 
 from state import runtime
