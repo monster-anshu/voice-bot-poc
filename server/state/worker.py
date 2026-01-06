@@ -13,7 +13,7 @@ import zmq
 import zmq.asyncio
 from loguru import logger
 
-from bot import VoiceBotRunner
+from core.bot import VoiceBotRunner
 from db.mongo.connection import init_db
 from pipecat_extend.transports.types import ZeroMqRunnerArguments
 

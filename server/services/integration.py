@@ -1,10 +1,7 @@
-from config import Config
-
-Config()
-
 import asyncio
 from typing import Literal
 
+from config import Config
 from db.mongo.default_integrations import DefaultIntegration
 from db.mongo.voice_agent import VoiceAgent
 from db.mongo.voice_agent_tool import VoiceAgentTool
