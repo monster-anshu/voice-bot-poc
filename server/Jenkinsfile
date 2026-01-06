@@ -36,7 +36,7 @@ pipeline {
        stage('Pass IMAGE TAG to manifests'){
             steps{
                 script{
-                    build job: 'voice-bot-backend_cd',
+                    build job: 'voice-bot-pipecat_cd',
                     parameters: [string(name:'IMAGE_TAG', value:"${env.GIT_COMMIT[0..6]}"),
                                  string(name:'REPOSITORY_NAME', value:"${REPOSITORY_NAME}"),
                                  string(name:'JIRA_ISSUE', value:"${params.JIRA_ISSUE}")]
