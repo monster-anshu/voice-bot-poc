@@ -66,6 +66,12 @@ class Config:
     RAY_ADDRESS = os.getenv("RAY_ADDRESS")
     RAY_DASHBOARD_PORT = int(os.getenv("RAY_DASHBOARD_PORT", 8265))
 
+    # Turn server
+    TURN_SERVERS = os.getenv("TURN_SERVERS", "")
+    TURN_SERVERS = [s.strip() for s in TURN_SERVERS.split(",") if s.strip()]
+    TURN_USERNAME = os.getenv("TURN_USERNAME", None)
+    TURN_PASSWORD = os.getenv("TURN_PASSWORD", None)
+
 
 if __name__ == "__main__":
     # Debug logging to verify values are loaded
