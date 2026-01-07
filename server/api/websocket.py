@@ -7,7 +7,7 @@ from pipecat.runner.types import WebSocketRunnerArguments
 from starlette.websockets import WebSocketState
 
 from core.bot import VoiceBotRunner
-from pipecat_extend.frame.conversation import ConversationInfoFrame
+from pipecat_extend.frame.conversation import ConversationInfoFrame, ConversationPermissions
 from serializers.utils import parse_telephony_websocket
 from services.integration import IntegrationService
 from services.voice_agent import VoiceAgentService
@@ -43,6 +43,7 @@ async def websocket_endpoint(
             stream_id=call_data["stream_id"],
             user_id=voice_agent.user_id,
             custom_params=call_data.get("body", {}),
+            permissions=ConversationPermissions(transfer_tool=True),
         )
 
         end_answer = {
@@ -66,7 +67,7 @@ async def websocket_endpoint(
             await websocket.close()
             return
 
-        queue = asyncio.Queue(50)
+        queue = asyncio.Queue(200)
         runtime.stream_queues[stream_id] = queue
 
         async def websocket_to_worker():

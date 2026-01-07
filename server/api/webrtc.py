@@ -8,7 +8,7 @@ from pipecat.transports.smallwebrtc.request_handler import (
 )
 
 from core.bot import VoiceBotRunner
-from pipecat_extend.frame.conversation import ConversationInfoFrame
+from pipecat_extend.frame.conversation import ConversationInfoFrame, ConversationPermissions
 from services.integration import IntegrationService
 from services.voice_agent import VoiceAgentService
 from state.lifespan import small_webrtc_handler
@@ -41,6 +41,7 @@ async def offer(
         stream_id=f"{call_id}_STREAM",
         user_id=voice_agent.user_id,
         custom_params={},
+        permissions=ConversationPermissions(transfer_tool=False),
     )
 
     async def callback(connection):

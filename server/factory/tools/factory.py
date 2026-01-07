@@ -1,5 +1,6 @@
 from db.mongo.voice_agent import VoiceAgent
 from db.mongo.voice_agent_tool import VoiceAgentTool
+from pipecat_extend.frame.conversation import ConversationInfoFrame
 
 from .api_tool import ApiTool
 from .hangup_tool import HangupTool
@@ -10,7 +11,10 @@ from .types import GetTaskType, Tool, ToolTypes
 def create_tool(
     item: VoiceAgentTool,
     get_task: GetTaskType,
+    conversation_frame: ConversationInfoFrame,
 ) -> Tool | None:
+    permissions = conversation_frame.permissions
+
     match item.type:
         case ToolTypes.API_REQUEST:
             return ApiTool(
@@ -18,7 +22,7 @@ def create_tool(
                 description=item.description,
                 input_params=item.request_body,
                 api_config=ApiTool.ConfigModel(
-                    headers=item.request_headers,
+                    headers=item.request_headers or {},
                     method=item.method,
                     url=item.url,
                 ),
@@ -26,11 +30,18 @@ def create_tool(
             )
 
         case ToolTypes.TRANSFER_CALL:
+            if not permissions.transfer_tool:
+                return None
+
+            auth_token = (
+                item.request_headers.get("authorization", "") if item.request_headers else ""
+            )
+
             return TransferTool(
                 name=item.name,
                 description=item.description,
                 intercom=item.destination,
-                auth_token=item.request_headers.get("authorization") or "",
+                auth_token=auth_token,
                 get_task=get_task,
             )
 
@@ -49,6 +60,7 @@ def create_tools(
     tool_definations: list[VoiceAgentTool],
     get_task: GetTaskType,
     predefine_func: VoiceAgent.PreDefinedFunctionConfig = VoiceAgent.PreDefinedFunctionConfig(),
+    conversation_frame: ConversationInfoFrame | None = None,
 ):
     tools: list[Tool] = []
     if predefine_func.end_call:
@@ -68,7 +80,7 @@ def create_tools(
     # tools.append(context_tool)
 
     for item in tool_definations:
-        tool = create_tool(item, get_task)
+        tool = create_tool(item, get_task, conversation_frame)
         if tool:
             tools.append(tool)
 
