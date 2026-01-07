@@ -6,6 +6,11 @@ from db.mongo.voice_agent import VoiceAgent
 
 
 @dataclass
+class ConversationPermissions:
+    transfer_tool: bool = False
+
+
+@dataclass
 class ConversationInfoFrame(SystemFrame):
     id: str
 
@@ -16,6 +21,7 @@ class ConversationInfoFrame(SystemFrame):
         stream_id: str,
         user_id: int,
         custom_params: dict,
+        permissions: ConversationPermissions = ConversationPermissions(),
     ):
         self.name = "ConversationInfo"
         self.__post_init__()
@@ -24,3 +30,4 @@ class ConversationInfoFrame(SystemFrame):
         self.stream_id = stream_id
         self.user_id = user_id
         self.custom_params = custom_params
+        self.permissions = permissions

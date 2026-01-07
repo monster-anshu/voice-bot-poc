@@ -9,7 +9,7 @@ from pipecat.transports.smallwebrtc.connection import SmallWebRTCConnection
 
 from core.bot import VoiceBotRunner
 from db.mongo.connection import init_db
-from pipecat_extend.frame.conversation import ConversationInfoFrame
+from pipecat_extend.frame.conversation import ConversationInfoFrame, ConversationPermissions
 from services.integration import IntegrationService
 
 
@@ -27,6 +27,7 @@ async def bot(runner_args: SmallWebRTCRunnerArguments):
         stream_id=webrtc_connection.pc_id + "_STREAM",
         user_id=voice_agent.user_id,
         custom_params=dict(),
+        permissions=ConversationPermissions(transfer_tool=False),
     )
 
     await voice_agent_runner.run_bot(

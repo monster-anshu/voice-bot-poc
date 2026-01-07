@@ -147,6 +147,7 @@ class VoiceBotRunner:
             get_task=get_task,
             tool_definations=agent_config.tools_definations,
             predefine_func=agent_config.pre_def_func,
+            conversation_frame=conversation_frame,
         )
         standard_tools = []
         for tool in user_tools:

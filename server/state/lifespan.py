@@ -5,15 +5,25 @@ from contextlib import asynccontextmanager
 import zmq
 import zmq.asyncio
 from loguru import logger
+from pipecat.transports.smallwebrtc.connection import IceServer, SmallWebRTCConnection
 from pipecat.transports.smallwebrtc.request_handler import SmallWebRTCRequestHandler
 
+from config import Config
 from db.mongo.connection import init_db
 from state import runtime
 
 from .event_loop import start_event_loop
 from .zmq_router import zmq_router_loop
 
-small_webrtc_handler = SmallWebRTCRequestHandler()
+small_webrtc_handler = SmallWebRTCRequestHandler(
+    ice_servers=[
+        IceServer(
+            urls=Config.TURN_SERVERS,
+            username=Config.TURN_USERNAME,
+            credential=Config.TURN_PASSWORD,
+        )
+    ],
+)
 
 
 @asynccontextmanager
