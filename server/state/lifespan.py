@@ -19,7 +19,7 @@ small_webrtc_handler = SmallWebRTCRequestHandler(
     ice_servers=[
         IceServer(
             urls=Config.TURN_SERVERS,
-            username=Config.TURN_PASSWORD,
+            username=Config.TURN_USERNAME,
             credential=Config.TURN_PASSWORD,
         )
     ],
