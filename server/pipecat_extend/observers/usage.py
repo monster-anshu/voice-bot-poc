@@ -1,6 +1,7 @@
 import asyncio
 import time
 
+import pystache
 from loguru import logger
 from pipecat.frames.frames import CancelFrame, EndFrame, MetricsFrame, StartFrame, StopFrame
 from pipecat.metrics.metrics import (
@@ -87,6 +88,7 @@ class UsagesObserver(BaseObserver):
         data_extractor = StucturedDataExractor(self._llm_service)
 
         system_prompt = self._voice_agent.structured_data.prompt
+        system_prompt = pystache.render(system_prompt, self._conversation.custom_params)
 
         context = LLMContext(messages=[])
         context.messages.append({"role": "system", "content": system_prompt})
