@@ -6,6 +6,7 @@ requires-python = ">=3.12"
 dependencies = [
     "beanie>=2.0.1",
     "httpx>=0.28.1",
+    "jsonata-python>=0.6.1",
     "pipecat-ai[cartesia,deepgram,elevenlabs,google,local-smart-turn-v3,openai,openrouter,runner,sarvam,silero,soundfile,tracing,webrtc,websocket]>=0.0.98",
     "pystache>=0.6.8",
     "pyzmq>=27.1.0",

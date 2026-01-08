@@ -40,7 +40,7 @@ async def offer(
         voice_agent=voice_agent,
         stream_id=f"{call_id}_STREAM",
         user_id=voice_agent.user_id,
-        custom_params={},
+        custom_params={"call_id": call_id},
         permissions=ConversationPermissions(transfer_tool=False),
     )
 

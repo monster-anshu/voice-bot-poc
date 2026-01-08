@@ -7,7 +7,7 @@ from pipecat.metrics.metrics import LLMTokenUsage
 class VoiceAgentStructuredOutput(Document):
     u_id: int
     c_id: str
-    output: Any
+    output: dict
     used_token: LLMTokenUsage
 
     class Settings:

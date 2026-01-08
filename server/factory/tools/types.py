@@ -4,7 +4,7 @@ from pipecat.adapters.schemas.function_schema import FunctionSchema
 from pipecat.pipeline.task import PipelineTask
 from pipecat.services.llm_service import FunctionCallParams
 
-from db.mongo.voice_agent_tool import JsonSchemaObject
+from db.mongo.voice_agent_tool import JsonSchemaObject, VoiceAgentTool
 
 GetTaskType = Callable[[], PipelineTask]
 
@@ -20,6 +20,7 @@ class Tool:
         self,
         name: str,
         description: str,
+        agent_tool: VoiceAgentTool,
         get_task: GetTaskType,
         input_params: JsonSchemaObject = JsonSchemaObject(),
     ):
@@ -32,6 +33,10 @@ class Tool:
             properties=input_params.properties,
             required=input_params.required,
         )
+        self._agent_tool = agent_tool
+        self.execution_context = VoiceAgentTool.ExecutionContext.DURING
+        if agent_tool:
+            self.execution_context = agent_tool.execution_context
 
     def get_task(self) -> PipelineTask:
         return self._get_task()

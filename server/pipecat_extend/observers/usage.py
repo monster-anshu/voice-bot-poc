@@ -1,6 +1,8 @@
 import asyncio
+import json
 import time
 
+import jsonata
 import pystache
 from loguru import logger
 from pipecat.frames.frames import CancelFrame, EndFrame, MetricsFrame, StartFrame, StopFrame
@@ -13,18 +15,26 @@ from pipecat.metrics.metrics import (
 from pipecat.observers.base_observer import BaseObserver, FramePushed
 from pipecat.pipeline.pipeline import Pipeline
 from pipecat.processors.aggregators.llm_context import LLMContext
-from pipecat.services.llm_service import LLMService
+from pipecat.services.llm_service import FunctionCallParams, FunctionCallResultCallback, LLMService
 from pipecat.services.tts_service import TTSService
 
 from db.mongo.token_usages import TokenUsages
 from db.mongo.voice_agent_flow import VoiceAgentFlow
 from db.mongo.voice_agent_structured_output import VoiceAgentStructuredOutput
+from db.mongo.voice_agent_tool import VoiceAgentTool
+from factory.tools.api_tool import ApiTool
+from factory.tools.types import Tool
 from pipecat_extend.frame.context import StructureContextUpdateFrame
 from pipecat_extend.frame.conversation import ConversationInfoFrame
 from utils.transcript import messages_to_transcript
 
 from .metrics import STTUsageMetricsData
 from .strctured_data import StucturedDataExractor
+
+
+class PostCallHandler(FunctionCallResultCallback):
+    async def __call__(self, result, *, properties=None):
+        await super().__call__(result, properties=properties)
 
 
 class UsagesObserver(BaseObserver):
@@ -35,6 +45,7 @@ class UsagesObserver(BaseObserver):
         frame: ConversationInfoFrame,
         llm_context: LLMContext,
         llm_service: LLMService,
+        tools: list[Tool],
         **kwargs,
     ):
         super().__init__(name=name, **kwargs)
@@ -73,6 +84,8 @@ class UsagesObserver(BaseObserver):
         self._llm_context = llm_context
         self._llm_service = llm_service
         self._conversation = frame
+        self._tools = tools
+        self._structuredOutput: VoiceAgentStructuredOutput | None = None
 
     async def extract_data(self):
         messages = self._llm_context.get_messages()
@@ -109,14 +122,15 @@ class UsagesObserver(BaseObserver):
         token_tracker.reasoning_tokens += token_usages.reasoning_tokens or 0
         token_tracker.cache_creation_input_tokens += token_usages.cache_creation_input_tokens or 0
 
-        await VoiceAgentStructuredOutput(
+        structuredOutput = VoiceAgentStructuredOutput(
             c_id=self._conversation.id,
             u_id=self._conversation.user_id,
             output=value,
             used_token=token_usages,
-        ).insert()
+        )
 
-        return result
+        await structuredOutput.insert()
+        self._structuredOutput = structuredOutput
 
     async def handle_stop(self):
         self.stt_tokens.end = time.time()
@@ -135,6 +149,7 @@ class UsagesObserver(BaseObserver):
         await self.extract_data()
         await self.usages.insert()
         await voice_agent_flow.insert()
+        await self._execute_end_tools()
         logger.info("Transcript saved")
 
     async def update_context(self, frame: StructureContextUpdateFrame):
@@ -181,3 +196,54 @@ class UsagesObserver(BaseObserver):
 
             case TTSUsageMetricsData() if isinstance(data.source, TTSService):
                 self.tts_tokens.value += usage.value
+
+
+
+    async def _execute_end_tools(self):
+        # Filter POST tools early
+        post_tools = [
+            tool for tool in self._tools
+            if tool.execution_context == VoiceAgentTool.ExecutionContext.POST
+        ]
+
+        if not post_tools:
+            return
+
+        # Build base context once
+        base_context = dict(self._conversation.custom_params)
+
+        if self._structuredOutput:
+            base_context["structuredOutput"] = self._structuredOutput.output
+
+        async def run_tool(tool):
+            try:
+                expr = jsonata.Jsonata(tool._agent_tool.request_json)
+                args = expr.evaluate(base_context)
+
+                params = FunctionCallParams(
+                    tool_call_id=tool.name,
+                    function_name=tool.name,
+                    arguments=args,
+                    context=LLMContext(),
+                    result_callback=PostCallHandler(),
+                    llm=None,
+                )
+
+                await tool.call(params)
+
+            except asyncio.CancelledError:
+                raise  # important: don't swallow cancellations
+            except Exception as e:
+                logger.exception(
+                    "Post tool execution failed",
+                    extra={
+                        "tool": tool.name,
+                        "error": str(e),
+                    },
+                )
+
+        # Run all tools concurrently
+        await asyncio.gather(
+            *(run_tool(tool) for tool in post_tools),
+            return_exceptions=False,  # errors handled inside
+        )

@@ -1346,6 +1346,15 @@ wheels = [
 ]
 
 [[package]]
+name = "jsonata-python"
+version = "0.6.1"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/b9/45/7f095befed14d95db05d56a1164b9e2c41d87faefad7277454e4fd3b2daf/jsonata_python-0.6.1.tar.gz", hash = "sha256:416a65731f31f7cf427f3711bb1bf9117174985f9795e198020cce1a38d32984", size = 362705, upload-time = "2025-12-26T21:25:12.436Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/6a/04/708bf06353fb43734440c3928e7e3358d1686f15cc3078c3d9a09aa33ae2/jsonata_python-0.6.1-py3-none-any.whl", hash = "sha256:21d80d0b34f1753935371c79b140406d45a2d4ad9dd5c29e4138dbf58991e6ef", size = 83706, upload-time = "2025-12-26T21:25:11.003Z" },
+]
+
+[[package]]
 name = "lazy-model"
 version = "0.4.0"
 source = { registry = "https://pypi.org/simple" }
@@ -1947,6 +1956,7 @@ source = { virtual = "." }
 dependencies = [
     { name = "beanie" },
     { name = "httpx" },
+    { name = "jsonata-python" },
     { name = "pipecat-ai", extra = ["cartesia", "deepgram", "elevenlabs", "google", "local-smart-turn-v3", "openai", "runner", "sarvam", "silero", "soundfile", "tracing", "webrtc", "websocket"] },
     { name = "pystache" },
     { name = "pyzmq" },
@@ -1964,6 +1974,7 @@ dev = [
 requires-dist = [
     { name = "beanie", specifier = ">=2.0.1" },
     { name = "httpx", specifier = ">=0.28.1" },
+    { name = "jsonata-python", specifier = ">=0.6.1" },
     { name = "pipecat-ai", extras = ["cartesia", "deepgram", "elevenlabs", "google", "local-smart-turn-v3", "openai", "openrouter", "runner", "sarvam", "silero", "soundfile", "tracing", "webrtc", "websocket"], specifier = ">=0.0.98" },
     { name = "pystache", specifier = ">=0.6.8" },
     { name = "pyzmq", specifier = ">=27.1.0" },

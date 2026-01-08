@@ -1,5 +1,6 @@
 from datetime import datetime
-from typing import Any, Dict, List, Optional
+from enum import Enum
+from typing import Any, Dict, List, Literal, Optional
 
 from beanie import Document
 from pydantic import BaseModel, Field
@@ -12,6 +13,11 @@ class JsonSchemaObject(BaseModel):
 
 
 class VoiceAgentTool(Document):
+    class ExecutionContext(str, Enum):
+        PRE = "pre_call"
+        POST = "post_call"
+        DURING = "during_call"
+
     name: str = ""
     description: str = ""
     type: Optional[str] = None
@@ -19,9 +25,11 @@ class VoiceAgentTool(Document):
     # api_request
     url: Optional[str] = None
     method: Optional[str] = Field(default=None)
-    request_body: JsonSchemaObject = Field(default_factory=dict)
-    response_body: JsonSchemaObject = Field(default_factory=dict)
+    request_body: JsonSchemaObject = Field(default_factory=JsonSchemaObject)
+    response_body: JsonSchemaObject = Field(default_factory=JsonSchemaObject)
     request_headers: Dict[str, str] = Field(default_factory=dict)
+    request_json: str | None = str
+    execution_context: ExecutionContext = ExecutionContext.DURING
 
     # transfer
     destination: Optional[str] = None

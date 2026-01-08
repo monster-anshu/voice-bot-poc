@@ -3,15 +3,7 @@ from typing import List, Literal, Optional
 from beanie import Document, PydanticObjectId
 from pydantic import BaseModel, Field
 
-from pipecat_extend.observers.strctured_data import SAMPLE_JSON_SCHEMA, SYSTEM_PROMPT
-
 from .voice_agent_tool import JsonSchemaObject, VoiceAgentTool
-
-
-class StructuredData(BaseModel):
-    prompt: str = SYSTEM_PROMPT
-    ds_schema: JsonSchemaObject = SAMPLE_JSON_SCHEMA
-    enabled: bool = False
 
 
 class VoiceAgent(Document):
@@ -39,6 +31,11 @@ class VoiceAgent(Document):
 
     class PreDefinedFunctionConfig(BaseModel):
         end_call: bool = False
+
+    class StructuredData(BaseModel):
+        prompt: str = ""
+        ds_schema: JsonSchemaObject = JsonSchemaObject()
+        enabled: bool = False
 
     llm: LLMConfig
     tts: TTSConfig
