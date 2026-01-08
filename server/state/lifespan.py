@@ -22,7 +22,7 @@ small_webrtc_handler = SmallWebRTCRequestHandler(
         IceServer(
             urls=Config.TURN_SERVERS,
             username=webrtc_user.get("username"),
-            credential=webrtc_user.get("password"),
+            credential=webrtc_user.get("credential"),
         )
     ],
 )
