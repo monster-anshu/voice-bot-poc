@@ -26,7 +26,7 @@ COPY . /app
 #    --mount=type=bind,source=pyproject.toml,target=pyproject.toml \
 #    uv sync --locked --no-install-project
 
-RUN uv sync --locked && /app/.venv/bin/pip install --no-cache-dir newrelic
+RUN uv sync --locked
 
 #RUN --mount=type=cache,target=/root/.cache/uv \
 #    uv sync --locked
@@ -36,4 +36,4 @@ ENV PATH="/app/.venv/bin:$PATH"
 # Reset the entrypoint, don't invoke `uv`
 ENTRYPOINT []
 
-CMD ["newrelic-admin", "run-program", "make", "run"]
+CMD ["make", "run"]
