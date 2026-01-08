@@ -230,16 +230,8 @@ class UsagesObserver(BaseObserver):
 
                 await tool.call(params)
 
-            except asyncio.CancelledError:
-                raise  # important: don't swallow cancellations
             except Exception as e:
-                logger.exception(
-                    "Post tool execution failed",
-                    extra={
-                        "tool": tool.name,
-                        "error": str(e),
-                    },
-                )
+                logger.exception("Post tool execution failed", extra=e)
 
         # Run all tools concurrently
         await asyncio.gather(
