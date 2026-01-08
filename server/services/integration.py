@@ -95,6 +95,7 @@ class IntegrationService:
             tts=cartesia_tts,
             pre_def_func=VoiceAgent.PreDefinedFunctionConfig(end_call=True),
             user_id=4663,
+            structured_data=VoiceAgent.StructuredData(enabled=True),
         )
 
         # Map configs

@@ -1,4 +1,5 @@
 import uuid
+from datetime import datetime
 
 from fastapi import APIRouter, BackgroundTasks
 from pipecat.runner.types import SmallWebRTCRunnerArguments
@@ -12,11 +13,18 @@ from pipecat_extend.frame.conversation import ConversationInfoFrame, Conversatio
 from services.integration import IntegrationService
 from services.voice_agent import VoiceAgentService
 from state.lifespan import small_webrtc_handler
+from utils.webrtc import generate_turn_credentials
 
 router = APIRouter()
 voice_agent_service = VoiceAgentService()
 integration_service = IntegrationService()
 runner = VoiceBotRunner()
+
+
+@router.get("/webrtc/api/creds")
+async def creds():
+    creds = generate_turn_credentials("test", 600)
+    return creds
 
 
 @router.post("/webrtc/api/offer")
@@ -34,13 +42,17 @@ async def offer(
 
     integration = await integration_service.get_credentials(voice_agent)
     call_id = str(uuid.uuid4())
+    call_date = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
     conversation = ConversationInfoFrame(
         id=call_id,
         voice_agent=voice_agent,
         stream_id=f"{call_id}_STREAM",
         user_id=voice_agent.user_id,
-        custom_params={},
+        custom_params={
+            "call_id": call_id,
+            "call_date": call_date,
+        },
         permissions=ConversationPermissions(transfer_tool=False),
     )
 

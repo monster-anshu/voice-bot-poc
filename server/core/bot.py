@@ -22,6 +22,7 @@ from pipecat.transports.base_transport import TransportParams
 from pipecat.transports.smallwebrtc.transport import SmallWebRTCTransport
 from pipecat.transports.websocket.fastapi import FastAPIWebsocketParams, FastAPIWebsocketTransport
 
+from db.mongo.voice_agent_tool import VoiceAgentTool
 from factory.llm import create_llm_service
 from factory.stt import create_stt_service
 from factory.tools.factory import create_tools
@@ -149,10 +150,12 @@ class VoiceBotRunner:
             predefine_func=agent_config.pre_def_func,
             conversation_frame=conversation_frame,
         )
+
         standard_tools = []
         for tool in user_tools:
-            llm_service.register_function(tool.name, tool.call)
-            standard_tools.append(tool.schema)
+            if tool.execution_context == VoiceAgentTool.ExecutionContext.DURING:
+                llm_service.register_function(tool.name, tool.call)
+                standard_tools.append(tool.schema)
 
         tools = ToolsSchema(standard_tools=standard_tools)
 
@@ -215,6 +218,7 @@ class VoiceBotRunner:
                     frame=conversation_frame,
                     llm_context=context,
                     llm_service=llm_service,
+                    tools=user_tools,
                 ),
             ],
             conversation_id=conversation_frame.id,

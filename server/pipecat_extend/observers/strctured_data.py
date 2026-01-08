@@ -137,8 +137,9 @@ SAMPLE_JSON_SCHEMA = JsonSchemaObject(
         },
         "confirmation": {"type": ["boolean", "null"], "description": "User confirmation (yes/no)"},
         "sentiment": {"type": ["string", "null"], "enum": ["positive", "neutral", "negative"]},
+        "summary": {"type": "string"},
     },
-    required=[],
+    required=["summary"],
     type="object",
 )
 

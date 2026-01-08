@@ -4,7 +4,7 @@ import httpx
 from pipecat.services.llm_service import FunctionCallParams
 from pydantic import BaseModel
 
-from db.mongo.voice_agent_tool import JsonSchemaObject
+from db.mongo.voice_agent_tool import JsonSchemaObject, VoiceAgentTool
 
 from .types import GetTaskType, Tool
 
@@ -22,6 +22,7 @@ class ApiTool(Tool):
         description: str,
         api_config: ConfigModel,
         get_task: GetTaskType,
+        agent_tool: VoiceAgentTool,
         input_params: JsonSchemaObject = JsonSchemaObject(),
     ):
         super().__init__(
@@ -29,6 +30,7 @@ class ApiTool(Tool):
             description=description,
             input_params=input_params,
             get_task=get_task,
+            agent_tool=agent_tool,
         )
         self.api_config = api_config
 
