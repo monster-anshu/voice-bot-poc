@@ -197,12 +197,11 @@ class UsagesObserver(BaseObserver):
             case TTSUsageMetricsData() if isinstance(data.source, TTSService):
                 self.tts_tokens.value += usage.value
 
-
-
     async def _execute_end_tools(self):
         # Filter POST tools early
         post_tools = [
-            tool for tool in self._tools
+            tool
+            for tool in self._tools
             if tool.execution_context == VoiceAgentTool.ExecutionContext.POST
         ]
 
@@ -213,7 +212,7 @@ class UsagesObserver(BaseObserver):
         base_context = dict(self._conversation.custom_params)
 
         if self._structuredOutput:
-            base_context["structuredOutput"] = self._structuredOutput.output
+            base_context["structured_output"] = self._structuredOutput.output
 
         async def run_tool(tool):
             try:

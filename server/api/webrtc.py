@@ -1,4 +1,5 @@
 import uuid
+from datetime import datetime
 
 from fastapi import APIRouter, BackgroundTasks
 from pipecat.runner.types import SmallWebRTCRunnerArguments
@@ -34,13 +35,17 @@ async def offer(
 
     integration = await integration_service.get_credentials(voice_agent)
     call_id = str(uuid.uuid4())
+    call_date = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
     conversation = ConversationInfoFrame(
         id=call_id,
         voice_agent=voice_agent,
         stream_id=f"{call_id}_STREAM",
         user_id=voice_agent.user_id,
-        custom_params={"call_id": call_id},
+        custom_params={
+            "call_id": call_id,
+            "call_date": call_date,
+        },
         permissions=ConversationPermissions(transfer_tool=False),
     )
 
