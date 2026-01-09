@@ -9,6 +9,7 @@ import signal
 import ssl
 
 import certifi
+import newrelic.agent
 import zmq
 import zmq.asyncio
 from loguru import logger
@@ -25,6 +26,11 @@ class ZmqAsyncWorker:
         os.environ["SSL_CERT_FILE"] = path
         os.environ["REQUESTS_CA_BUNDLE"] = path
         ssl._create_default_https_context = lambda: ssl.create_default_context(cafile=path)
+
+        if Config.STAGE == "production":
+            newrelic.agent.initialize("/app/newrelic.ini")
+            newrelic.agent.register_application(timeout=10, background=True)
+            logger.info("newrelic activated")
 
         self.worker_id = worker_id
         self.voice_agent_runner = VoiceBotRunner()

@@ -4,19 +4,22 @@ Config()
 
 import asyncio
 
-import uvicorn
 import newrelic.agent
-newrelic.agent.initialize('/app/newrelic.ini')
-newrelic.agent.register_application(timeout=10, background=True)
-
-
+import uvicorn
+from loguru import logger
 
 from api.app import create_app
 from state import runtime
 from state.zmq_master import ZmqMaster
 
+
 async def main():
     try:
+        if Config.STAGE == "production":
+            newrelic.agent.initialize("/app/newrelic.ini")
+            newrelic.agent.register_application(timeout=10, background=True)
+            logger.info("newrelic activated")
+
         tasks = []
 
         app = create_app()

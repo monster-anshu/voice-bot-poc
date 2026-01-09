@@ -38,6 +38,8 @@ skip_ssl()
 
 
 class Config:
+    STAGE = os.getenv("STAGE", "development")
+
     SARVAM_API_KEY = os.getenv("SARVAM_API_KEY")
     ELEVENLABS_API_KEY = os.getenv("ELEVENLABS_API_KEY")
     DEEPGRAM_API_KEY = os.getenv("DEEPGRAM_API_KEY")
