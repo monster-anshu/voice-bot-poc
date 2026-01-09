@@ -5,11 +5,15 @@ Config()
 import asyncio
 
 import uvicorn
+import newrelic.agent
+newrelic.agent.initialize('/app/newrelic.ini')
+newrelic.agent.register_application(timeout=10, background=True)
+
+
 
 from api.app import create_app
 from state import runtime
 from state.zmq_master import ZmqMaster
-
 
 async def main():
     try:

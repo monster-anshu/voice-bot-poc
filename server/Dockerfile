@@ -5,7 +5,7 @@ FROM ghcr.io/astral-sh/uv:python3.12-bookworm-slim
 WORKDIR /app
 
 # Install system dependencies
-RUN apt update && apt install -y libopenblas-dev libresample1 libresample-dev libgl1 libglib2.0-0 libgomp1 make procps nano && apt clean
+RUN apt update && apt install -y libopenblas-dev python3-pip libresample1 libresample-dev libgl1 libglib2.0-0 libgomp1 make procps nano && apt clean
 
 ENV UV_COMPILE_BYTECODE=1
 ENV UV_LINK_MODE=copy
@@ -14,7 +14,7 @@ ENV UV_TOOL_BIN_DIR=/usr/local/bin
 
 COPY pyproject.toml uv.lock /app/
 
-RUN uv venv /app/.venv && \
+RUN uv venv /app/.venv && \ 
     uv sync --locked --no-install-project
 
 COPY . /app
@@ -27,6 +27,7 @@ COPY . /app
 #    uv sync --locked --no-install-project
 
 RUN uv sync --locked
+RUN uv pip install newrelic
 
 #RUN --mount=type=cache,target=/root/.cache/uv \
 #    uv sync --locked
