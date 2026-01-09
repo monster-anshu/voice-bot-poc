@@ -16,8 +16,8 @@ from state.zmq_master import ZmqMaster
 async def main():
     try:
         if Config.STAGE == "production":
-            newrelic.agent.initialize("/app/newrelic.ini")
-            newrelic.agent.register_application(timeout=10, background=True)
+            newrelic.agent.initialize("newrelic.ini")
+            newrelic.agent.register_application(timeout=10)
             logger.info("newrelic activated")
 
         tasks = []

@@ -28,8 +28,8 @@ class ZmqAsyncWorker:
         ssl._create_default_https_context = lambda: ssl.create_default_context(cafile=path)
 
         if Config.STAGE == "production":
-            newrelic.agent.initialize("/app/newrelic.ini")
-            newrelic.agent.register_application(timeout=10, background=True)
+            newrelic.agent.initialize("newrelic.ini")
+            newrelic.agent.register_application(timeout=10)
             logger.info("newrelic activated")
 
         self.worker_id = worker_id
