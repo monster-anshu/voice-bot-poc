@@ -49,5 +49,7 @@ class VoiceAgent(Document):
     user_id: int
     isDeleted: bool = False
 
+    background_sound: int = 0
+
     class Settings:
         name = "voice_agents"
