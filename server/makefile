@@ -39,8 +39,7 @@ sync:
 	uv sync
 
 run:
-	#uv run --active $(SERVER)
-	exec /app/.venv/bin/python $(SERVER)
+	uv run --active $(SERVER)
 lint:
 	uv run ruff check --fix .
 
