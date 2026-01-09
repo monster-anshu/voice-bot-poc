@@ -23,6 +23,7 @@ from pipecat.transports.smallwebrtc.transport import SmallWebRTCTransport
 from pipecat.transports.websocket.fastapi import FastAPIWebsocketParams, FastAPIWebsocketTransport
 
 from db.mongo.voice_agent_tool import VoiceAgentTool
+from db.mongo.voice_agent import VoiceAgent
 from factory.llm import create_llm_service
 from factory.stt import create_stt_service
 from factory.tools.factory import create_tools
@@ -45,16 +46,19 @@ class VoiceBotRunner:
         self,
         runner_args: RunnerArguments,
         conversation_frame: ConversationInfoFrame,
+        voice_agent: VoiceAgent,
     ):
         transport = None  # initialize upfront
 
-        # audio_out_mixer = SoundfileMixer(
-        #     sound_files={"sound": "output.wav"},
-        #     default_sound="sound",
-        #     volume=1,
-        # )
-
         audio_out_mixer = None
+
+        if voice_agent.background_sound > 0:
+            audio_out_mixer = SoundfileMixer(
+                sound_files={"sound": "audios/output_8k.wav"},
+                default_sound="sound",
+                volume=voice_agent.background_sound,
+            )
+
         serializer = AcefoneFrameSerializer(
             params=AcefoneFrameSerializer.InputParams(
                 call_id=conversation_frame.id,
@@ -104,6 +108,8 @@ class VoiceBotRunner:
                         vad_analyzer=self.vad_analyzer,
                         audio_out_mixer=audio_out_mixer,
                         audio_in_filter=self.audio_in_filter,
+                        audio_in_sample_rate=8000,
+                        audio_out_sample_rate=8000,
                     ),
                 )
 
@@ -119,9 +125,9 @@ class VoiceBotRunner:
         integration: Integration,
     ):
         logger.info("Starting bot")
-        transport = self.prepare_transport(runner_args, conversation_frame)
 
         agent_config = conversation_frame.voice_agent
+        transport = self.prepare_transport(runner_args, conversation_frame, agent_config)
 
         # Speech-to-Text service
         stt_service = create_stt_service(config=agent_config.stt, integration=integration.stt)
