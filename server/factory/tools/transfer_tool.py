@@ -3,7 +3,7 @@ from loguru import logger
 from pipecat.services.llm_service import FunctionCallParams
 
 from config import Config
-from db.mongo.voice_agent_tool import JsonSchemaObject
+from db.mongo.voice_agent_tool import JsonSchemaObject, VoiceAgentTool
 
 from .types import GetTaskType, Tool
 
@@ -17,12 +17,14 @@ class TransferTool(Tool):
         intercom: str,
         auth_token: str,
         get_task: GetTaskType,
+        agent_tool: VoiceAgentTool,
     ):
         super().__init__(
             name=name,
             description=description,
             input_params=JsonSchemaObject(),
             get_task=get_task,
+            agent_tool=agent_tool,
         )
         self._intercom = intercom
         self._auth_token = auth_token

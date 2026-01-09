@@ -27,6 +27,7 @@ def create_tool(
                     url=item.url,
                 ),
                 get_task=get_task,
+                agent_tool=item,
             )
 
         case ToolTypes.TRANSFER_CALL:
@@ -43,6 +44,7 @@ def create_tool(
                 intercom=item.destination,
                 auth_token=auth_token,
                 get_task=get_task,
+                agent_tool=item,
             )
 
         case ToolTypes.HANGUP_CALL:
@@ -50,6 +52,7 @@ def create_tool(
                 name=item.name,
                 description=item.description,
                 get_task=get_task,
+                agent_tool=item,
             )
 
         case _:
@@ -68,6 +71,7 @@ def create_tools(
             name="hangup_call",
             description="Hangs up the active call and stops any further call processing.",
             get_task=get_task,
+            agent_tool=None,
         )
         tools.append(hangup_tool)
 
@@ -80,7 +84,11 @@ def create_tools(
     # tools.append(context_tool)
 
     for item in tool_definations:
-        tool = create_tool(item, get_task, conversation_frame)
+        tool = create_tool(
+            item,
+            get_task,
+            conversation_frame,
+        )
         if tool:
             tools.append(tool)
 
