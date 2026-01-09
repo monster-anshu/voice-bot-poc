@@ -22,8 +22,8 @@ from pipecat.transports.base_transport import TransportParams
 from pipecat.transports.smallwebrtc.transport import SmallWebRTCTransport
 from pipecat.transports.websocket.fastapi import FastAPIWebsocketParams, FastAPIWebsocketTransport
 
-from db.mongo.voice_agent_tool import VoiceAgentTool
 from db.mongo.voice_agent import VoiceAgent
+from db.mongo.voice_agent_tool import VoiceAgentTool
 from factory.llm import create_llm_service
 from factory.stt import create_stt_service
 from factory.tools.factory import create_tools
