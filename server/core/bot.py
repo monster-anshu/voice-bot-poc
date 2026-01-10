@@ -28,6 +28,7 @@ from db.mongo.voice_agent_tool import VoiceAgentTool
 from factory.llm import create_llm_service
 from factory.stt import create_stt_service
 from factory.tools.factory import create_tools
+from factory.tools.types import Tool
 from factory.tts import create_tts_service
 from factory.types import Integration
 from pipecat_extend.frame.conversation import ConversationInfoFrame
@@ -174,11 +175,12 @@ class VoiceBotRunner:
             conversation_frame=conversation_frame,
         )
 
-        standard_tools = []
+        standard_tools: list[Tool] = []
+        
         for tool in user_tools:
             if tool.execution_context == VoiceAgentTool.ExecutionContext.DURING:
                 llm_service.register_function(tool.name, tool.call)
-                standard_tools.append(tool.schema)
+                standard_tools.append(tool)
 
         tools = ToolsSchema(standard_tools=standard_tools)
 

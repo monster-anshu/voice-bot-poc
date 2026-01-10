@@ -15,24 +15,23 @@ class ToolTypes:
     HANGUP_CALL = "hangup"
 
 
-class Tool:
+class Tool(FunctionSchema):
     def __init__(
         self,
+        *,
         name: str,
         description: str,
         agent_tool: VoiceAgentTool,
         get_task: GetTaskType,
         input_params: JsonSchemaObject = JsonSchemaObject(),
     ):
-        self.name = name
-        self.description = description
-        self._get_task = get_task
-        self.schema = FunctionSchema(
+        super().__init__(
             name=name,
             description=description,
-            properties=input_params.properties,
-            required=input_params.required,
+            properties=input_params.properties or dict(),
+            required=input_params.required or [],
         )
+        self._get_task = get_task
         self._agent_tool = agent_tool
         self.execution_context = VoiceAgentTool.ExecutionContext.DURING
         if agent_tool:

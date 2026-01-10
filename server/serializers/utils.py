@@ -1,4 +1,5 @@
 import json
+from datetime import datetime
 
 from fastapi import WebSocket
 from loguru import logger
@@ -81,6 +82,7 @@ async def parse_telephony_websocket(websocket: WebSocket):
                 else start_data.get("from", None)
             )
             body_data["call_id"] = start_data.get("callSid")
+            body_data["call_id"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
             call_data = {
                 "stream_id": start_data.get("streamSid"),
                 "call_id": start_data.get("callSid"),

@@ -1,6 +1,5 @@
 import asyncio
 import uuid
-from datetime import datetime
 
 from fastapi import APIRouter, BackgroundTasks, WebSocket, status
 from loguru import logger
@@ -51,7 +50,6 @@ async def websocket_endpoint(
             "event": "end",
             "streamSid": conversation.stream_id,
             "call_id": conversation.id,
-            "call_date": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
         }
 
         integration = await integration_service.get_credentials(voice_agent)
@@ -69,7 +67,7 @@ async def websocket_endpoint(
             await websocket.close()
             return
 
-        queue = asyncio.Queue(200)
+        queue = asyncio.Queue(100)
         runtime.stream_queues[stream_id] = queue
 
         async def websocket_to_worker():

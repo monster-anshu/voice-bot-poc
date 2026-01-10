@@ -42,7 +42,7 @@ async def offer(
 
     integration = await integration_service.get_credentials(voice_agent)
     call_id = str(uuid.uuid4())
-    call_date = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    call_time = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
     conversation = ConversationInfoFrame(
         id=call_id,
@@ -51,7 +51,7 @@ async def offer(
         user_id=voice_agent.user_id,
         custom_params={
             "call_id": call_id,
-            "call_date": call_date,
+            "call_time": call_time,
         },
         permissions=ConversationPermissions(transfer_tool=False),
     )
