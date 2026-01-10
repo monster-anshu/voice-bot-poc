@@ -8,6 +8,7 @@ newrelic_done = False
 
 def setup_newrelic():
     if Config.STAGE == "production":
+        global newrelic_done
         newrelic.agent.initialize("newrelic.ini")
         newrelic.agent.register_application(timeout=10)
         newrelic_done = True
