@@ -1,3 +1,4 @@
+import newrelic
 import pystache
 from loguru import logger
 from pipecat.adapters.schemas.tools_schema import ToolsSchema
@@ -34,6 +35,7 @@ from pipecat_extend.observers.usage import UsagesObserver
 from pipecat_extend.transports.types import ZeroMqRunnerArguments
 from pipecat_extend.transports.zeromq import ZeroMqParams, ZeroMqTransport
 from serializers.acefone import AcefoneFrameSerializer
+from state.newrelic import newrelic_done
 
 
 class VoiceBotRunner:
@@ -117,6 +119,21 @@ class VoiceBotRunner:
             raise RuntimeError("Invalid Transport")
 
         return transport
+
+    async def _run_bot(
+        self,
+        runner_args: RunnerArguments,
+        conversation_frame: ConversationInfoFrame,
+        integration: Integration,
+    ):
+        if newrelic_done:
+            with newrelic.agent.BackgroundTask(
+                newrelic.agent.application(),
+                name=f"call/{conversation_frame.id}",
+            ):
+                await self._run_bot(runner_args, conversation_frame, integration)
+        else:
+            await self._run_bot(runner_args, conversation_frame, integration)
 
     async def run_bot(
         self,
