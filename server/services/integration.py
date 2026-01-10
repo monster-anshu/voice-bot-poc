@@ -92,7 +92,7 @@ class IntegrationService:
             tools=[],
             stt=sarvam_stt,
             llm=openai_llm,
-            tts=cartesia_tts,
+            tts=murf_tts,
             pre_def_func=VoiceAgent.PreDefinedFunctionConfig(end_call=True),
             user_id=4663,
             structured_data=VoiceAgent.StructuredData(enabled=True),
