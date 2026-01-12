@@ -121,22 +121,19 @@ class VoiceBotRunner:
 
         return transport
 
-    async def _run_bot(
+    async def run_bot(
         self,
         runner_args: RunnerArguments,
         conversation_frame: ConversationInfoFrame,
         integration: Integration,
     ):
-        if newrelic_done:
-            with newrelic.agent.BackgroundTask(
-                newrelic.agent.application(),
-                name=f"call/{conversation_frame.id}",
-            ):
-                await self._run_bot(runner_args, conversation_frame, integration)
-        else:
+        with newrelic.agent.BackgroundTask(
+            newrelic.agent.application(),
+            name=f"call/{conversation_frame.id}",
+        ):
             await self._run_bot(runner_args, conversation_frame, integration)
 
-    async def run_bot(
+    async def _run_bot(
         self,
         runner_args: RunnerArguments,
         conversation_frame: ConversationInfoFrame,
@@ -176,7 +173,7 @@ class VoiceBotRunner:
         )
 
         standard_tools: list[Tool] = []
-        
+
         for tool in user_tools:
             if tool.execution_context == VoiceAgentTool.ExecutionContext.DURING:
                 llm_service.register_function(tool.name, tool.call)
