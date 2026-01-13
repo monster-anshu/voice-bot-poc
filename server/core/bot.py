@@ -62,13 +62,13 @@ class VoiceBotRunner:
         def patch_trace_input_output():
             from pipecat.utils.tracing import service_decorators
 
-            original = service_decorators.add_llm_span_attributes
+            original_llm = service_decorators.add_llm_span_attributes
             first_call = [True]
 
-            def patched(span, *args, **kwargs):
-                original(span, *args, **kwargs)
+            def patched_llm(span, *args, **kwargs):
+                original_llm(span, *args, **kwargs)
                 # Set the input of the first LLM call as the trace input
-                if first_call[0] and kwargs.get("messages"):
+                if first_call[0] and kwargs.get("messages") and len(kwargs.get("messages")):
                     span.set_attribute("langfuse.trace.input", kwargs["messages"])
                     first_call[0] = False
 
@@ -82,7 +82,23 @@ class VoiceBotRunner:
 
                 span.set_attribute = new_set
 
-            service_decorators.add_llm_span_attributes = patched
+            original_stt = service_decorators.add_stt_span_attributes
+
+            def patched_stt(span, *args, **kwargs):
+                original_stt(span, *args, **kwargs)
+                if kwargs.get("transcript"):
+                    span.set_attribute("output", kwargs.get("transcript"))
+
+            original_tts = service_decorators.add_tts_span_attributes
+
+            def patched_tts(span, *args, **kwargs):
+                original_tts(span, *args, **kwargs)
+                if kwargs.get("text"):
+                    span.set_attribute("input", kwargs.get("text"))
+
+            service_decorators.add_llm_span_attributes = patched_llm
+            service_decorators.add_stt_span_attributes = patched_stt
+            service_decorators.add_tts_span_attributes = patched_tts
 
         # Apply patch before tracing setup
         patch_trace_input_output()

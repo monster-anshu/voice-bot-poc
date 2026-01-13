@@ -152,9 +152,6 @@ class UsagesObserver(BaseObserver):
         await self._execute_end_tools()
         logger.info("Transcript saved")
 
-    async def update_context(self, frame: StructureContextUpdateFrame):
-        print(frame.__dict__)
-
     async def on_push_frame(self, data: FramePushed):
         src = data.source
         dst = data.destination
@@ -172,9 +169,6 @@ class UsagesObserver(BaseObserver):
 
             case StartFrame() if not self.stt_tokens.start:
                 self.stt_tokens.start = time.time()
-
-            case StructureContextUpdateFrame() if isinstance(src, Pipeline):
-                await self.update_context(frame)
 
             case MetricsFrame():
                 for usage in frame.data:
