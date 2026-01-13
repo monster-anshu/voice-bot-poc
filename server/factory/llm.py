@@ -30,6 +30,8 @@ def create_llm_service(config: VoiceAgent.LLMConfig, integration: DefaultIntegra
                 # temperature=config.temperature,
             ),
         )
+        # TODO: remove after
+        llm_service.set_full_model_name("model_name")
 
     if config.provider == "openrouter":
         llm_service = OpenRouterLLMService(

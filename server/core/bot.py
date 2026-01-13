@@ -67,7 +67,6 @@ class VoiceBotRunner:
 
             def patched(span, *args, **kwargs):
                 original(span, *args, **kwargs)
-                # print(kwargs)
                 # Set the input of the first LLM call as the trace input
                 if first_call[0] and kwargs.get("messages"):
                     span.set_attribute("langfuse.trace.input", kwargs["messages"])
