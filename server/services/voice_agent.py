@@ -1,5 +1,6 @@
+import pymongo
 from beanie import PydanticObjectId
-from beanie.operators import In
+from beanie.operators import In, Or
 
 from db.mongo.voice_agent import VoiceAgent
 from db.mongo.voice_agent_tool import VoiceAgentTool
@@ -12,10 +13,14 @@ class VoiceAgentService:
         except:
             return None
 
-        agent = await VoiceAgent.find_one(
-            VoiceAgent.id == id,
+        agents = await VoiceAgent.find(
+            Or(VoiceAgent.id == id, VoiceAgent.parentAssistantId == id),
             VoiceAgent.isDeleted != True,
-        )
+            sort=[(VoiceAgent.createdAt, pymongo.DESCENDING)],
+            limit=1,
+        ).to_list()
+
+        agent = agents[0] if agents else None
 
         if not agent or len(agent.tools) == 0:
             return agent

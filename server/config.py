@@ -16,7 +16,7 @@ logger_format = (
 )
 logger.configure(extra={"pid": os.getpid()})  # Default values
 logger.remove()
-logger.add(sys.stdout, format=logger_format)
+logger.add(sys.stdout, format=logger_format, level=os.getenv("LOG_LEVEL", "INFO"))
 
 
 def skip_ssl():
@@ -38,7 +38,7 @@ skip_ssl()
 
 
 class Config:
-    STAGE = os.getenv("STAGE", "development")
+    ENVIRONMENT = os.getenv("ENVIRONMENT", "development")
 
     SARVAM_API_KEY = os.getenv("SARVAM_API_KEY")
     ELEVENLABS_API_KEY = os.getenv("ELEVENLABS_API_KEY")
@@ -72,6 +72,9 @@ class Config:
     TURN_SERVERS = os.getenv("TURN_SERVERS", "")
     TURN_SERVERS = [s.strip() for s in TURN_SERVERS.split(",") if s.strip()]
     TURN_SECRET = os.getenv("TURN_SECRET", "")
+
+    LANGFUSE_PUBLIC_KEY = os.getenv("LANGFUSE_PUBLIC_KEY", None)
+    LANGFUSE_SECRET_KEY = os.getenv("LANGFUSE_SECRET_KEY", None)
 
 
 if __name__ == "__main__":

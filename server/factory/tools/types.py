@@ -33,6 +33,7 @@ class Tool(FunctionSchema):
         )
         self._get_task = get_task
         self._agent_tool = agent_tool
+        self._tracing_enabled = True
         self.execution_context = VoiceAgentTool.ExecutionContext.DURING
         if agent_tool:
             self.execution_context = agent_tool.execution_context
