@@ -1,6 +1,12 @@
+import base64
+from contextlib import asynccontextmanager
+
 import newrelic
 import pystache
 from loguru import logger
+from opentelemetry import trace
+from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
+from opentelemetry.trace import Status, StatusCode
 from pipecat.adapters.schemas.tools_schema import ToolsSchema
 from pipecat.audio.mixers.soundfile_mixer import SoundfileMixer
 from pipecat.audio.turn.smart_turn.local_smart_turn_v3 import LocalSmartTurnAnalyzerV3
@@ -22,7 +28,9 @@ from pipecat.runner.types import (
 from pipecat.transports.base_transport import TransportParams
 from pipecat.transports.smallwebrtc.transport import SmallWebRTCTransport
 from pipecat.transports.websocket.fastapi import FastAPIWebsocketParams, FastAPIWebsocketTransport
+from pipecat.utils.tracing.setup import setup_tracing
 
+from config import Config
 from db.mongo.voice_agent import VoiceAgent
 from db.mongo.voice_agent_tool import VoiceAgentTool
 from factory.llm import create_llm_service
@@ -36,7 +44,6 @@ from pipecat_extend.observers.usage import UsagesObserver
 from pipecat_extend.transports.types import ZeroMqRunnerArguments
 from pipecat_extend.transports.zeromq import ZeroMqParams, ZeroMqTransport
 from serializers.acefone import AcefoneFrameSerializer
-from state.newrelic import newrelic_done
 
 
 class VoiceBotRunner:
@@ -44,6 +51,58 @@ class VoiceBotRunner:
         self.turn_analyzer = LocalSmartTurnAnalyzerV3()
         self.vad_analyzer = SileroVADAnalyzer(params=VADParams(start_secs=0.2, stop_secs=0.2))
         self.audio_in_filter = None
+        self.setup_tracing()
+        self.tracer = trace.get_tracer("pipecat")
+
+    def setup_tracing(self):
+        if not Config.LANGFUSE_PUBLIC_KEY or not Config.LANGFUSE_SECRET_KEY:
+            logger.info("Langfuse skipped.")
+            return
+
+        def patch_trace_input_output():
+            from pipecat.utils.tracing import service_decorators
+
+            original = service_decorators.add_llm_span_attributes
+            first_call = [True]
+
+            def patched(span, *args, **kwargs):
+                original(span, *args, **kwargs)
+                # print(kwargs)
+                # Set the input of the first LLM call as the trace input
+                if first_call[0] and kwargs.get("messages"):
+                    span.set_attribute("langfuse.trace.input", kwargs["messages"])
+                    first_call[0] = False
+
+                # Set the output of each LLM call as the trace output (last one wins)
+                orig_set = span.set_attribute
+
+                def new_set(key, value):
+                    orig_set(key, value)
+                    if key == "output":
+                        orig_set("langfuse.trace.output", value)
+
+                span.set_attribute = new_set
+
+            service_decorators.add_llm_span_attributes = patched
+
+        # Apply patch before tracing setup
+        patch_trace_input_output()
+
+        auth_token = base64.b64encode(
+            f"{Config.LANGFUSE_PUBLIC_KEY}:{Config.LANGFUSE_SECRET_KEY}".encode("utf-8")
+        ).decode("utf-8")
+
+        exporter = OTLPSpanExporter(
+            headers={
+                "authorization": f"Basic {auth_token}",
+            },
+        )
+
+        setup_tracing(
+            service_name="pipecat",
+            exporter=exporter,
+            console_export=False,
+        )
 
     def prepare_transport(
         self,
@@ -51,7 +110,7 @@ class VoiceBotRunner:
         conversation_frame: ConversationInfoFrame,
         voice_agent: VoiceAgent,
     ):
-        transport = None  # initialize upfront
+        transport = None
 
         audio_out_mixer = None
 
@@ -121,16 +180,36 @@ class VoiceBotRunner:
 
         return transport
 
+    @asynccontextmanager
+    async def bot_observability(self, conversation_id: str):
+        with (
+            newrelic.agent.BackgroundTask(
+                newrelic.agent.application(),
+                name=f"call/{conversation_id}",
+            ),
+            self.tracer.start_as_current_span(
+                "bot_session",
+                attributes={
+                    "langfuse.session.id": conversation_id,
+                    "conversation.id": conversation_id,
+                },
+            ) as span,
+        ):
+            try:
+                yield span
+                span.set_status(Status(StatusCode.OK))
+            except Exception as exc:
+                span.record_exception(exc)
+                span.set_status(Status(StatusCode.ERROR))
+                raise
+
     async def run_bot(
         self,
         runner_args: RunnerArguments,
         conversation_frame: ConversationInfoFrame,
         integration: Integration,
     ):
-        with newrelic.agent.BackgroundTask(
-            newrelic.agent.application(),
-            name=f"call/{conversation_frame.id}",
-        ):
+        async with self.bot_observability(conversation_frame.id):
             await self._run_bot(runner_args, conversation_frame, integration)
 
     async def _run_bot(
@@ -196,14 +275,14 @@ class VoiceBotRunner:
 
         transcript = TranscriptProcessor()
 
-        # stt_mute_processor = STTMuteFilter(
-        #     config=STTMuteConfig(
-        #         strategies={
-        #             STTMuteStrategy.MUTE_UNTIL_FIRST_BOT_COMPLETE,
-        #             STTMuteStrategy.FUNCTION_CALL,
-        #         }
-        #     ),
-        # )
+        stt_mute_processor = STTMuteFilter(
+            config=STTMuteConfig(
+                strategies={
+                    STTMuteStrategy.MUTE_UNTIL_FIRST_BOT_COMPLETE,
+                    # STTMuteStrategy.FUNCTION_CALL,
+                }
+            ),
+        )
 
         rtvi = RTVIProcessor()
 
@@ -244,8 +323,13 @@ class VoiceBotRunner:
                 ),
             ],
             conversation_id=conversation_frame.id,
-            enable_tracing=False,
-            enable_turn_tracking=False,
+            enable_tracing=True,
+            enable_turn_tracking=True,
+            additional_span_attributes={
+                "langfuse.trace.name": "call_" + conversation_frame.id,
+                "langfuse.user.id": agent_config.user_id,
+                "langfuse.session.id": conversation_frame.id,
+            },
         )
 
         @transport.event_handler("on_client_connected")
@@ -253,8 +337,8 @@ class VoiceBotRunner:
             logger.info("Client connected")
             if agent_config.llm.first_message_mode == "system":
                 # Kick off the conversation
-                role = "system"
-                messages.append({"role": role, "content": "Start the conversation"})
+                # role = "system"
+                # messages.append({"role": role, "content": "Start the conversation"})
                 await task.queue_frames([LLMRunFrame()])
             elif agent_config.llm.first_message_mode == "static":
                 message = agent_config.llm.first_message or ""

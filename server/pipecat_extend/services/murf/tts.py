@@ -180,6 +180,8 @@ class MurfTTSService(AudioContextWordTTSService):
         self._context_id: Optional[str] = None
         self._receive_task: Optional[asyncio.Task[None]] = None
         self._websocket: Optional[ClientConnection] = None
+        self.set_model_name(params.model)
+        self.set_voice(params.voice_id)
 
     def can_generate_metrics(self) -> bool:
         """Check if this service can generate processing metrics.
@@ -196,6 +198,7 @@ class MurfTTSService(AudioContextWordTTSService):
             voice_id: The voice identifier to use.
         """
         logger.info(f"Setting Murf TTS voice to: [{voice_id}]")
+        self._voice_id = voice_id
         self._settings["voice_id"] = voice_id
 
     async def _update_settings(self, settings: Mapping[str, Any]) -> None:

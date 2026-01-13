@@ -3,6 +3,7 @@ from pipecat.services.llm_service import LLMService
 from pipecat.services.openai.llm import OpenAILLMService
 from pipecat.services.openrouter.llm import OpenRouterLLMService
 
+from config import Config
 from db.mongo.default_integrations import DefaultIntegration
 from db.mongo.voice_agent import VoiceAgent
 

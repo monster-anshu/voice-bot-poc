@@ -28,6 +28,6 @@ ENV PATH="/app/.venv/bin:$PATH"
 # Reset the entrypoint, don't invoke `uv`
 ENTRYPOINT []
 
-ENV STAGE="production"
+ENV ENVIRONMENT="production"
 
 CMD ["make", "run"]
