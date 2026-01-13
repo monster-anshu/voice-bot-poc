@@ -2,6 +2,7 @@ from typing import List, Literal, Optional
 
 from beanie import Document, PydanticObjectId
 from pydantic import BaseModel, Field
+from datetime import datetime
 
 from .voice_agent_tool import JsonSchemaObject, VoiceAgentTool
 
@@ -41,6 +42,7 @@ class VoiceAgent(Document):
     tts: TTSConfig
     stt: STTConfig
     tools: List[PydanticObjectId] = Field(default_factory=list)
+    parentAssistantId: PydanticObjectId | None = None
     pre_def_func: PreDefinedFunctionConfig = Field(default_factory=PreDefinedFunctionConfig)
     structured_data: Optional[StructuredData] = Field(default_factory=StructuredData)
 
@@ -50,6 +52,7 @@ class VoiceAgent(Document):
     isDeleted: bool = False
 
     background_sound: float = 0.0
+    createdAt: datetime
 
     class Settings:
         name = "voice_agents"

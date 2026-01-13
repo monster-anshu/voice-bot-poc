@@ -352,8 +352,8 @@ class VoiceBotRunner:
             logger.info("Client connected")
             if agent_config.llm.first_message_mode == "system":
                 # Kick off the conversation
-                # role = "system"
-                # messages.append({"role": role, "content": "Start the conversation"})
+                role = "system"
+                messages.append({"role": role, "content": "Start the conversation"})
                 await task.queue_frames([LLMRunFrame()])
             elif agent_config.llm.first_message_mode == "static":
                 message = agent_config.llm.first_message or ""
