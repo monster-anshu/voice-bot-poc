@@ -4,6 +4,7 @@ from pipecat.services.llm_service import FunctionCallParams
 
 from config import Config
 from db.mongo.voice_agent_tool import JsonSchemaObject, VoiceAgentTool
+from pipecat_extend.utils.tracing import traced_tool
 
 from .types import GetTaskType, Tool
 
@@ -55,6 +56,7 @@ class TransferTool(Tool):
                 logger.exception(f"[{conversation_id}]: Error while transfering call", err)
                 return False
 
+    @traced_tool
     async def call(self, params: FunctionCallParams):
         result = await self._transfer()
         await params.result_callback({"success": result})

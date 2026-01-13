@@ -5,6 +5,7 @@ from pipecat.services.llm_service import FunctionCallParams
 from pydantic import BaseModel
 
 from db.mongo.voice_agent_tool import JsonSchemaObject, VoiceAgentTool
+from pipecat_extend.utils.tracing import traced_tool
 
 from .types import GetTaskType, Tool
 
@@ -44,6 +45,7 @@ class ApiTool(Tool):
             )
         return response.json()
 
+    @traced_tool
     async def call(self, params: FunctionCallParams):
         args = params.arguments
         result = await self._acall(**args)
