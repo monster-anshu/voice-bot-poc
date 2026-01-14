@@ -1,5 +1,5 @@
 import base64
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, nullcontext
 
 import newrelic
 import pystache
@@ -8,6 +8,7 @@ from opentelemetry import trace
 from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
 from opentelemetry.trace import Status, StatusCode
 from pipecat.adapters.schemas.tools_schema import ToolsSchema
+from pipecat.audio.filters.rnnoise_filter import RNNoiseFilter
 from pipecat.audio.mixers.soundfile_mixer import SoundfileMixer
 from pipecat.audio.turn.smart_turn.local_smart_turn_v3 import LocalSmartTurnAnalyzerV3
 from pipecat.audio.vad.silero import SileroVADAnalyzer, VADParams
@@ -16,10 +17,12 @@ from pipecat.pipeline.pipeline import Pipeline
 from pipecat.pipeline.runner import PipelineRunner
 from pipecat.pipeline.task import PipelineParams, PipelineTask
 from pipecat.processors.aggregators.llm_context import LLMContext
-from pipecat.processors.aggregators.llm_response_universal import LLMContextAggregatorPair
+from pipecat.processors.aggregators.llm_response_universal import (
+    LLMContextAggregatorPair,
+    LLMUserAggregatorParams,
+)
 from pipecat.processors.filters.stt_mute_filter import STTMuteConfig, STTMuteFilter, STTMuteStrategy
 from pipecat.processors.frameworks.rtvi import RTVIObserver, RTVIProcessor
-from pipecat.processors.transcript_processor import TranscriptProcessor
 from pipecat.runner.types import (
     RunnerArguments,
     SmallWebRTCRunnerArguments,
@@ -28,6 +31,8 @@ from pipecat.runner.types import (
 from pipecat.transports.base_transport import TransportParams
 from pipecat.transports.smallwebrtc.transport import SmallWebRTCTransport
 from pipecat.transports.websocket.fastapi import FastAPIWebsocketParams, FastAPIWebsocketTransport
+from pipecat.turns.user_stop import TurnAnalyzerUserTurnStopStrategy
+from pipecat.turns.user_turn_strategies import UserTurnStrategies
 from pipecat.utils.tracing.setup import setup_tracing
 
 from config import Config
@@ -48,22 +53,8 @@ from serializers.acefone import AcefoneFrameSerializer
 
 class VoiceBotRunner:
     def __init__(self):
-        # NOTE: VAD and Turn analyzers are now created per-call for strong isolation
-        # This prevents state leakage between calls on the same worker
         self.setup_tracing()
         self.tracer = trace.get_tracer("pipecat")
-        self.turn_analyzer = None
-        self.vad_analyzer = None
-        self._create_call_analyzers()
-
-    def _create_call_analyzers(self):
-        if self.turn_analyzer and self.vad_analyzer:
-            return self.turn_analyzer, self.vad_analyzer
-        turn_analyzer = LocalSmartTurnAnalyzerV3()
-        vad_analyzer = SileroVADAnalyzer(params=VADParams(start_secs=0.2, stop_secs=0.2))
-        self.turn_analyzer = turn_analyzer
-        self.vad_analyzer = vad_analyzer
-        return turn_analyzer, vad_analyzer
 
     def setup_tracing(self):
         if not Config.LANGFUSE_PUBLIC_KEY or not Config.LANGFUSE_SECRET_KEY:
@@ -137,11 +128,15 @@ class VoiceBotRunner:
         voice_agent: VoiceAgent,
     ):
         transport = None
-        audio_in_filter = None
-
+        audio_in_filter = RNNoiseFilter()
         audio_out_mixer = None
 
-        turn_analyzer, vad_analyzer = self._create_call_analyzers()
+        vad_analyzer = SileroVADAnalyzer(
+            params=VADParams(
+                start_secs=0.2,
+                stop_secs=0.2,
+            )
+        )
 
         if voice_agent.background_sound > 0:
             audio_out_mixer = SoundfileMixer(
@@ -166,7 +161,6 @@ class VoiceBotRunner:
                         audio_in_enabled=True,
                         audio_out_enabled=True,
                         serializer=serializer,
-                        turn_analyzer=turn_analyzer,
                         vad_analyzer=vad_analyzer,
                         audio_out_mixer=audio_out_mixer,
                         audio_in_filter=audio_in_filter,
@@ -180,7 +174,6 @@ class VoiceBotRunner:
                         audio_out_enabled=True,
                         video_in_enabled=False,
                         video_out_enabled=False,
-                        turn_analyzer=turn_analyzer,
                         vad_analyzer=vad_analyzer,
                         audio_out_mixer=audio_out_mixer,
                         audio_in_filter=audio_in_filter,
@@ -195,7 +188,6 @@ class VoiceBotRunner:
                         audio_in_enabled=True,
                         audio_out_enabled=True,
                         serializer=serializer,
-                        turn_analyzer=turn_analyzer,
                         vad_analyzer=vad_analyzer,
                         audio_out_mixer=audio_out_mixer,
                         audio_in_filter=audio_in_filter,
@@ -211,11 +203,19 @@ class VoiceBotRunner:
 
     @asynccontextmanager
     async def bot_observability(self, conversation_id: str):
-        with (
+        Config.NEW_RELIC_AGENT_ENABLED
+
+        newrelic_ctx = (
             newrelic.agent.BackgroundTask(
                 newrelic.agent.application(),
                 name=f"call/{conversation_id}",
-            ),
+            )
+            if Config.NEW_RELIC_AGENT_ENABLED
+            else nullcontext()
+        )
+
+        with (
+            newrelic_ctx,
             self.tracer.start_as_current_span(
                 "bot_session",
                 attributes={
@@ -303,10 +303,19 @@ class VoiceBotRunner:
             },
         ]
 
-        context = LLMContext(messages=messages, tools=tools)
-        context_aggregator = LLMContextAggregatorPair(context)
+        context = LLMContext(
+            messages=messages,
+            tools=tools,
+        )
 
-        transcript = TranscriptProcessor()
+        strategy = TurnAnalyzerUserTurnStopStrategy(turn_analyzer=LocalSmartTurnAnalyzerV3())
+
+        context_aggregator = LLMContextAggregatorPair(
+            context,
+            user_params=LLMUserAggregatorParams(
+                user_turn_strategies=UserTurnStrategies(stop=[strategy]),
+            ),
+        )
 
         stt_mute_processor = STTMuteFilter(
             config=STTMuteConfig(
@@ -324,13 +333,11 @@ class VoiceBotRunner:
                 transport.input(),
                 rtvi,
                 stt_service,
-                transcript.user(),
                 # stt_mute_processor,
                 context_aggregator.user(),
                 llm_service,
                 tts_service,
                 transport.output(),
-                transcript.assistant(),
                 context_aggregator.assistant(),
             ]
         )
@@ -382,12 +389,6 @@ class VoiceBotRunner:
         async def on_client_disconnected(transport, client):
             logger.info("Client disconnected")
             await task.cancel()
-
-        @transcript.event_handler("on_transcript_update")
-        async def handle_update(processor, frame):
-            for message in frame.messages:
-                # logger.info(f"{message.role}: {message.content}")
-                pass
 
         runner = PipelineRunner(handle_sigint=False)
 

@@ -43,13 +43,13 @@ def create_llm_service(config: VoiceAgent.LLMConfig, integration: DefaultIntegra
         )
 
     # TODO: remove later
-    if isinstance(llm_service, BaseOpenAILLMService):
+    # if isinstance(llm_service, BaseOpenAILLMService):
 
-        def set_full_model_name(full_model_name: str):
-            llm_service.set_model_name(full_model_name)
+    #     def set_full_model_name(full_model_name: str):
+    #         llm_service.set_model_name(full_model_name)
 
-        llm_service.set_full_model_name = set_full_model_name
-        llm_service.get_full_model_name = lambda: config.model
-        delattr(llm_service, "_full_model_name")
+    #     llm_service.set_full_model_name = set_full_model_name
+    #     llm_service.get_full_model_name = lambda: config.model
+    #     delattr(llm_service, "_full_model_name")
 
     return llm_service

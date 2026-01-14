@@ -79,6 +79,7 @@ class Config:
 
     LANGFUSE_PUBLIC_KEY = os.getenv("LANGFUSE_PUBLIC_KEY", None)
     LANGFUSE_SECRET_KEY = os.getenv("LANGFUSE_SECRET_KEY", None)
+    NEW_RELIC_AGENT_ENABLED = os.getenv("NEW_RELIC_AGENT_ENABLED", None) == "true"
 
 
 if __name__ == "__main__":

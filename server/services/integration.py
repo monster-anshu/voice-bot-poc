@@ -1,4 +1,5 @@
 import asyncio
+from datetime import datetime
 from typing import Literal
 
 from config import Config
@@ -54,7 +55,7 @@ class IntegrationService:
         sarvam_tts = VoiceAgent.TTSConfig(
             provider="sarvam",
             model="bulbul:v2",
-            voice_id="hitesh",
+            voice_id="anushka",
         )
 
         cartesia_tts = VoiceAgent.TTSConfig(
@@ -70,7 +71,7 @@ class IntegrationService:
 
         openai_llm = VoiceAgent.LLMConfig(
             provider="openai",
-            model="gpt-4o-mini",
+            model="gpt-4o",
         )
 
         openrouter_llm = VoiceAgent.LLMConfig(
@@ -88,6 +89,13 @@ class IntegrationService:
             model="scribe_v2_realtime",
         )
 
+        elevenlabs_tts = VoiceAgent.TTSConfig(
+            provider="elevenlabs",
+            model="eleven_turbo_v2_5",
+            # model="eleven_multilingual_v2",
+            voice_id="SGbOfpm28edC83pZ9iGb",
+        )
+
         voice_agent = VoiceAgent(
             tools=[],
             stt=sarvam_stt,
@@ -96,6 +104,7 @@ class IntegrationService:
             pre_def_func=VoiceAgent.PreDefinedFunctionConfig(end_call=True),
             user_id=4663,
             structured_data=VoiceAgent.StructuredData(enabled=True),
+            createdAt=datetime.now(),
         )
 
         # Map configs
@@ -143,6 +152,11 @@ class IntegrationService:
             ("elevenlabs", "stt"): DefaultIntegration(
                 provider="elevenlabs",
                 type="stt",
+                api_key=Config.ELEVENLABS_API_KEY,
+            ),
+            ("elevenlabs", "tts"): DefaultIntegration(
+                provider="elevenlabs",
+                type="tts",
                 api_key=Config.ELEVENLABS_API_KEY,
             ),
             ("cartesia", "tts"): DefaultIntegration(

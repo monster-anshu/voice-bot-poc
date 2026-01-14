@@ -1,5 +1,6 @@
 from pipecat.services.cartesia.tts import CartesiaTTSService
 from pipecat.services.deepgram.tts import DeepgramTTSService
+from pipecat.services.elevenlabs.tts import ElevenLabsTTSService
 from pipecat.services.sarvam.tts import SarvamTTSService
 from pipecat.services.tts_service import TTSService
 
@@ -43,6 +44,13 @@ def create_tts_service(config: VoiceAgent.TTSConfig, integration: DefaultIntegra
                 model=config.model,
                 style="Conversational",
             ),
+        )
+
+    if config.provider == "elevenlabs":
+        tts_service = ElevenLabsTTSService(
+            api_key=integration.api_key,
+            voice_id=config.voice_id,
+            model=config.model,
         )
 
     return tts_service
