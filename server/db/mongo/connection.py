@@ -12,7 +12,16 @@ from .voice_agent_tool import VoiceAgentTool
 
 
 async def init_db():
-    default_client = AsyncMongoClient(Config.MONGO_DB_MAIN_URL)
+    default_client = AsyncMongoClient(
+        Config.MONGO_DB_MAIN_URL,
+        maxPoolSize=50,  # Max connections per worker process
+        minPoolSize=5,  # Keep some connections warm
+        maxIdleTimeMS=30000,  # Close idle connections after 30s
+        serverSelectionTimeoutMS=5000,
+        connectTimeoutMS=5000,
+        retryWrites=True,
+        retryReads=True,
+    )
     await default_client.aconnect()
     database = default_client.get_default_database()
     await init_beanie(

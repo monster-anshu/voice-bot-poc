@@ -21,6 +21,10 @@ from .newrelic import setup_newrelic
 
 
 class ZmqAsyncWorker:
+    # Maximum concurrent calls per worker process
+    # Adjust based on your memory/CPU per worker
+    MAX_CONCURRENT_CALLS = int(os.getenv("MAX_CALLS_PER_WORKER", "1"))
+
     def __init__(self, router_url: str, worker_id: bytes):
         # SSL setup
         path = certifi.where()
@@ -35,11 +39,16 @@ class ZmqAsyncWorker:
 
         self.shutdown_event = asyncio.Event()
         self.tasks: set[asyncio.Task] = set()
+        self._active_calls = 0
+        self._calls_lock = asyncio.Lock()
 
         # ZMQ setup
         self.ctx = zmq.asyncio.Context.instance()
         self.socket = self.ctx.socket(zmq.DEALER)
         self.socket.setsockopt(zmq.IDENTITY, worker_id)
+        # Increase buffer sizes
+        self.socket.setsockopt(zmq.SNDHWM, 10000)
+        self.socket.setsockopt(zmq.RCVHWM, 10000)
         self.socket.connect(router_url)
 
         # Catch termination signals
@@ -85,9 +94,16 @@ class ZmqAsyncWorker:
         socket_url = message["socket_url"]
         stream_id = message["stream_id"]
 
+        # Track active calls
+        async with self._calls_lock:
+            self._active_calls += 1
+
         ctx = zmq.asyncio.Context.instance()
         socket = ctx.socket(zmq.DEALER)
         socket.setsockopt(zmq.IDENTITY, stream_id)
+        socket.setsockopt(zmq.SNDHWM, 1000)
+        socket.setsockopt(zmq.RCVHWM, 1000)
+        socket.setsockopt(zmq.LINGER, 0)
         socket.connect(socket_url)
 
         runner_args = ZeroMqRunnerArguments(socket=socket)
@@ -104,8 +120,16 @@ class ZmqAsyncWorker:
             logger.exception("Bot Runner failed")
         finally:
             if not success_execution:
-                await socket.send_multipart([b"", b"__END__"])
+                try:
+                    await socket.send_multipart([b"", b"__END__"])
+                except Exception:
+                    pass  # Socket may already be closed
             socket.close(0)
+
+            # Track call completion
+            async with self._calls_lock:
+                self._active_calls -= 1
+
             await self.socket.send_multipart([pickle.dumps({"cmd": "done"})])
 
     async def _shutdown(self):

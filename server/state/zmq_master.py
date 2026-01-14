@@ -19,12 +19,17 @@ class ZmqMaster:
 
         self.ctx = zmq.asyncio.Context.instance()
         self.socket = self.ctx.socket(zmq.ROUTER)
+        # Increase buffer sizes for high throughput
+        self.socket.setsockopt(zmq.SNDHWM, 10000)
+        self.socket.setsockopt(zmq.RCVHWM, 10000)
         self.socket.bind(self.bind_url)
 
         self.free_workers: set[bytes] = set()
         self.busy_workers: set[bytes] = set()
         self.workers: list[mp.Process] = []
         self._stop_event = asyncio.Event()
+        # Lock to ensure thread-safe worker dispatch
+        self._dispatch_lock = asyncio.Lock()
 
         self.create_workers(Config.RAY_POOL_SIZE)
 
@@ -52,16 +57,27 @@ class ZmqMaster:
             cmd = msg.get("cmd")
 
             if cmd == "ready":
-                self.free_workers.add(worker_id)
+                async with self._dispatch_lock:
+                    self.free_workers.add(worker_id)
                 logger.info(f"Worker ready: {worker_id}")
 
             elif cmd == "done":
-                self.busy_workers.discard(worker_id)
-                self.free_workers.add(worker_id)
+                async with self._dispatch_lock:
+                    self.busy_workers.discard(worker_id)
+                    self.free_workers.add(worker_id)
                 logger.info(f"Worker done: {worker_id}")
 
-    def has_free(self):
+    def has_free(self) -> bool:
+        """Check if there are free workers available."""
         return bool(self.free_workers)
+
+    def get_stats(self) -> dict:
+        """Get worker pool statistics."""
+        return {
+            "free": len(self.free_workers),
+            "busy": len(self.busy_workers),
+            "total": len(self.workers),
+        }
 
     async def start_voicebot(
         self,
@@ -69,12 +85,14 @@ class ZmqMaster:
         socket_url: str,
         stream_id: bytes,
     ):
-        if not self.free_workers:
-            logger.warning("No free workers available")
-            return False
+        # Thread-safe worker acquisition
+        async with self._dispatch_lock:
+            if not self.free_workers:
+                logger.warning("No free workers available")
+                return False
 
-        worker_id = self.free_workers.pop()
-        self.busy_workers.add(worker_id)
+            worker_id = self.free_workers.pop()
+            self.busy_workers.add(worker_id)
 
         message = {
             "cmd": "start",
@@ -86,6 +104,7 @@ class ZmqMaster:
         await self.socket.send_multipart([worker_id, pickle.dumps(message)])
 
         logger.debug(f"Dispatched {stream_id} → {worker_id}")
+        return True
 
     async def shutdown(self):
         """Gracefully shutdown all workers and cleanup sockets"""

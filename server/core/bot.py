@@ -48,11 +48,22 @@ from serializers.acefone import AcefoneFrameSerializer
 
 class VoiceBotRunner:
     def __init__(self):
-        self.turn_analyzer = LocalSmartTurnAnalyzerV3()
-        self.vad_analyzer = SileroVADAnalyzer(params=VADParams(start_secs=0.2, stop_secs=0.2))
-        self.audio_in_filter = None
+        # NOTE: VAD and Turn analyzers are now created per-call for strong isolation
+        # This prevents state leakage between calls on the same worker
         self.setup_tracing()
         self.tracer = trace.get_tracer("pipecat")
+        self.turn_analyzer = None
+        self.vad_analyzer = None
+        self._create_call_analyzers()
+
+    def _create_call_analyzers(self):
+        if self.turn_analyzer and self.vad_analyzer:
+            return self.turn_analyzer, self.vad_analyzer
+        turn_analyzer = LocalSmartTurnAnalyzerV3()
+        vad_analyzer = SileroVADAnalyzer(params=VADParams(start_secs=0.2, stop_secs=0.2))
+        self.turn_analyzer = turn_analyzer
+        self.vad_analyzer = vad_analyzer
+        return turn_analyzer, vad_analyzer
 
     def setup_tracing(self):
         if not Config.LANGFUSE_PUBLIC_KEY or not Config.LANGFUSE_SECRET_KEY:
@@ -126,8 +137,11 @@ class VoiceBotRunner:
         voice_agent: VoiceAgent,
     ):
         transport = None
+        audio_in_filter = None
 
         audio_out_mixer = None
+
+        turn_analyzer, vad_analyzer = self._create_call_analyzers()
 
         if voice_agent.background_sound > 0:
             audio_out_mixer = SoundfileMixer(
@@ -152,10 +166,10 @@ class VoiceBotRunner:
                         audio_in_enabled=True,
                         audio_out_enabled=True,
                         serializer=serializer,
-                        turn_analyzer=self.turn_analyzer,
-                        vad_analyzer=self.vad_analyzer,
+                        turn_analyzer=turn_analyzer,
+                        vad_analyzer=vad_analyzer,
                         audio_out_mixer=audio_out_mixer,
-                        audio_in_filter=self.audio_in_filter,
+                        audio_in_filter=audio_in_filter,
                     ),
                 )
 
@@ -166,10 +180,10 @@ class VoiceBotRunner:
                         audio_out_enabled=True,
                         video_in_enabled=False,
                         video_out_enabled=False,
-                        turn_analyzer=self.turn_analyzer,
-                        vad_analyzer=self.vad_analyzer,
+                        turn_analyzer=turn_analyzer,
+                        vad_analyzer=vad_analyzer,
                         audio_out_mixer=audio_out_mixer,
-                        audio_in_filter=self.audio_in_filter,
+                        audio_in_filter=audio_in_filter,
                     ),
                     webrtc_connection=runner_args.webrtc_connection,
                 )
@@ -181,10 +195,10 @@ class VoiceBotRunner:
                         audio_in_enabled=True,
                         audio_out_enabled=True,
                         serializer=serializer,
-                        turn_analyzer=self.turn_analyzer,
-                        vad_analyzer=self.vad_analyzer,
+                        turn_analyzer=turn_analyzer,
+                        vad_analyzer=vad_analyzer,
                         audio_out_mixer=audio_out_mixer,
-                        audio_in_filter=self.audio_in_filter,
+                        audio_in_filter=audio_in_filter,
                         audio_in_sample_rate=8000,
                         audio_out_sample_rate=8000,
                     ),
@@ -236,7 +250,11 @@ class VoiceBotRunner:
         logger.info("Starting bot")
 
         agent_config = conversation_frame.voice_agent
-        transport = self.prepare_transport(runner_args, conversation_frame, agent_config)
+        transport = self.prepare_transport(
+            runner_args,
+            conversation_frame,
+            agent_config,
+        )
 
         # Speech-to-Text service
         stt_service = create_stt_service(config=agent_config.stt, integration=integration.stt)

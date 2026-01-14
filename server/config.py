@@ -39,6 +39,7 @@ skip_ssl()
 
 class Config:
     ENVIRONMENT = os.getenv("ENVIRONMENT", "development")
+    SERVICE_MODE = os.getenv("SERVICE_MODE")
 
     SARVAM_API_KEY = os.getenv("SARVAM_API_KEY")
     ELEVENLABS_API_KEY = os.getenv("ELEVENLABS_API_KEY")
@@ -65,6 +66,9 @@ class Config:
 
     # Ray Config
     RAY_POOL_SIZE = int(os.getenv("RAY_POOL_SIZE", 0))
+    if SERVICE_MODE != "websocket":
+        RAY_POOL_SIZE = 0
+
     RAY_ADDRESS = os.getenv("RAY_ADDRESS")
     RAY_DASHBOARD_PORT = int(os.getenv("RAY_DASHBOARD_PORT", 8265))
 

@@ -34,13 +34,15 @@ async def lifespan(app):
     thread = threading.Thread(target=start_event_loop, daemon=True)
     thread.start()
 
-    # ZMQ
+    # ZMQ - Audio stream router between API and workers
     ctx = zmq.asyncio.Context()
     runtime.socket_url = "ipc:///tmp/dealer-router"
 
     runtime.socket = ctx.socket(zmq.ROUTER)
-    runtime.socket.setsockopt(zmq.SNDHWM, 100)
-    runtime.socket.setsockopt(zmq.RCVHWM, 100)
+    # Increase buffer sizes for high throughput
+    runtime.socket.setsockopt(zmq.SNDHWM, 100000)
+    runtime.socket.setsockopt(zmq.RCVHWM, 100000)
+    runtime.socket.setsockopt(zmq.LINGER, 0)  # Don't block on close
     runtime.socket.bind(runtime.socket_url)
 
     await init_db()
