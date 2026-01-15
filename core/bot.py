@@ -23,7 +23,6 @@ from pipecat.processors.aggregators.llm_response_universal import (
     LLMContextAggregatorPair,
     LLMUserAggregatorParams,
 )
-from pipecat.processors.filters.stt_mute_filter import STTMuteConfig, STTMuteFilter, STTMuteStrategy
 from pipecat.processors.frameworks.rtvi import RTVIMessage, RTVIObserver, RTVIProcessor
 from pipecat.runner.types import (
     RunnerArguments,
@@ -223,8 +222,6 @@ class VoiceBotRunner:
 
     @asynccontextmanager
     async def bot_observability(self, conversation: ConversationInfoFrame):
-        Config.NEW_RELIC_AGENT_ENABLED
-
         newrelic_ctx = (
             newrelic.agent.BackgroundTask(
                 newrelic.agent.application(),
@@ -351,15 +348,6 @@ class VoiceBotRunner:
             ),
         )
 
-        stt_mute_processor = STTMuteFilter(
-            config=STTMuteConfig(
-                strategies={
-                    STTMuteStrategy.MUTE_UNTIL_FIRST_BOT_COMPLETE,
-                    # STTMuteStrategy.FUNCTION_CALL,
-                }
-            ),
-        )
-
         rtvi = RTVIProcessor()
 
         pipeline = Pipeline(
@@ -367,7 +355,6 @@ class VoiceBotRunner:
                 transport.input(),
                 rtvi,
                 stt_service,
-                # stt_mute_processor,
                 context_aggregator.user(),
                 llm_service,
                 tts_service,
