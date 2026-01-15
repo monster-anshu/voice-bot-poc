@@ -7,7 +7,11 @@ from pipecat.runner.types import WebSocketRunnerArguments
 from starlette.websockets import WebSocketState
 
 from core.bot import VoiceBotRunner
-from pipecat_extend.frame.conversation import ConversationInfoFrame, ConversationPermissions
+from pipecat_extend.frame.conversation import (
+    CallType,
+    ConversationInfoFrame,
+    ConversationPermissions,
+)
 from serializers.utils import parse_telephony_websocket
 from services.integration import IntegrationService
 from services.voice_agent import VoiceAgentService
@@ -43,6 +47,7 @@ async def websocket_endpoint(
             stream_id=call_data["stream_id"],
             user_id=voice_agent.user_id,
             custom_params=call_data.get("body", {}),
+            call_type=CallType.PSTN,
             permissions=ConversationPermissions(transfer_tool=True),
         )
 

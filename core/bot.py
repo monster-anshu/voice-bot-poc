@@ -1,4 +1,6 @@
+import asyncio
 import base64
+import json
 from contextlib import asynccontextmanager, nullcontext
 
 import newrelic
@@ -22,13 +24,14 @@ from pipecat.processors.aggregators.llm_response_universal import (
     LLMUserAggregatorParams,
 )
 from pipecat.processors.filters.stt_mute_filter import STTMuteConfig, STTMuteFilter, STTMuteStrategy
-from pipecat.processors.frameworks.rtvi import RTVIObserver, RTVIProcessor
+from pipecat.processors.frameworks.rtvi import RTVIMessage, RTVIObserver, RTVIProcessor
 from pipecat.runner.types import (
     RunnerArguments,
     SmallWebRTCRunnerArguments,
     WebSocketRunnerArguments,
 )
 from pipecat.transports.base_transport import TransportParams
+from pipecat.transports.livekit.transport import LiveKitParams, LiveKitTransport
 from pipecat.transports.smallwebrtc.transport import SmallWebRTCTransport
 from pipecat.transports.websocket.fastapi import FastAPIWebsocketParams, FastAPIWebsocketTransport
 from pipecat.turns.user_stop import TurnAnalyzerUserTurnStopStrategy
@@ -46,7 +49,7 @@ from factory.tts import create_tts_service
 from factory.types import Integration
 from pipecat_extend.frame.conversation import ConversationInfoFrame
 from pipecat_extend.observers.usage import UsagesObserver
-from pipecat_extend.transports.types import ZeroMqRunnerArguments
+from pipecat_extend.transports.types import LiveKitRunnerArguments, ZeroMqRunnerArguments
 from pipecat_extend.transports.zeromq import ZeroMqParams, ZeroMqTransport
 from serializers.acefone import AcefoneFrameSerializer
 
@@ -55,6 +58,7 @@ class VoiceBotRunner:
     def __init__(self):
         self.setup_tracing()
         self.tracer = trace.get_tracer("pipecat")
+        self.strategy = TurnAnalyzerUserTurnStopStrategy(turn_analyzer=LocalSmartTurnAnalyzerV3())
 
     def setup_tracing(self):
         if not Config.LANGFUSE_PUBLIC_KEY or not Config.LANGFUSE_SECRET_KEY:
@@ -129,6 +133,7 @@ class VoiceBotRunner:
     ):
         transport = None
         audio_in_filter = RNNoiseFilter()
+        audio_in_filter = None
         audio_out_mixer = None
 
         vad_analyzer = SileroVADAnalyzer(
@@ -195,6 +200,21 @@ class VoiceBotRunner:
                         audio_out_sample_rate=8000,
                     ),
                 )
+            case LiveKitRunnerArguments():
+                transport = LiveKitTransport(
+                    params=LiveKitParams(
+                        audio_in_enabled=True,
+                        audio_out_enabled=True,
+                        video_in_enabled=False,
+                        video_out_enabled=False,
+                        vad_analyzer=vad_analyzer,
+                        audio_out_mixer=audio_out_mixer,
+                        audio_in_filter=audio_in_filter,
+                    ),
+                    room_name=runner_args.room_name,
+                    token=runner_args.token,
+                    url=runner_args.url,
+                )
 
         if not transport:
             raise RuntimeError("Invalid Transport")
@@ -202,25 +222,33 @@ class VoiceBotRunner:
         return transport
 
     @asynccontextmanager
-    async def bot_observability(self, conversation_id: str):
+    async def bot_observability(self, conversation: ConversationInfoFrame):
         Config.NEW_RELIC_AGENT_ENABLED
 
         newrelic_ctx = (
             newrelic.agent.BackgroundTask(
                 newrelic.agent.application(),
-                name=f"call/{conversation_id}",
+                name=f"call/{conversation.id}",
             )
             if Config.NEW_RELIC_AGENT_ENABLED
             else nullcontext()
         )
+
+        trace_attributes = dict()
+        trace_attributes["call_type"] = conversation.call_type
+        trace_attributes["customer_number"] = conversation.custom_params.get("customer_number")
+
+        if conversation.voice_agent.id:
+            trace_attributes["agent_id"] = str(conversation.voice_agent.id)
 
         with (
             newrelic_ctx,
             self.tracer.start_as_current_span(
                 "bot_session",
                 attributes={
-                    "langfuse.session.id": conversation_id,
-                    "conversation.id": conversation_id,
+                    "langfuse.session.id": conversation.id,
+                    "conversation.id": conversation.id,
+                    **trace_attributes,
                 },
             ) as span,
         ):
@@ -232,13 +260,21 @@ class VoiceBotRunner:
                 span.set_status(Status(StatusCode.ERROR))
                 raise
 
+    async def wait_for_participant(self, event: asyncio.Event, task: PipelineTask):
+        try:
+            await asyncio.wait_for(event.wait(), timeout=10)
+            logger.info("Participant joined within 10 seconds")
+        except asyncio.TimeoutError:
+            logger.warning("No participant joined in 10s, cancelling bot")
+            await task.cancel()  # your cleanup logic
+
     async def run_bot(
         self,
         runner_args: RunnerArguments,
         conversation_frame: ConversationInfoFrame,
         integration: Integration,
     ):
-        async with self.bot_observability(conversation_frame.id):
+        async with self.bot_observability(conversation_frame):
             await self._run_bot(runner_args, conversation_frame, integration)
 
     async def _run_bot(
@@ -308,12 +344,10 @@ class VoiceBotRunner:
             tools=tools,
         )
 
-        strategy = TurnAnalyzerUserTurnStopStrategy(turn_analyzer=LocalSmartTurnAnalyzerV3())
-
         context_aggregator = LLMContextAggregatorPair(
             context,
             user_params=LLMUserAggregatorParams(
-                user_turn_strategies=UserTurnStrategies(stop=[strategy]),
+                user_turn_strategies=UserTurnStrategies(stop=[self.strategy]),
             ),
         )
 
@@ -341,6 +375,7 @@ class VoiceBotRunner:
                 context_aggregator.assistant(),
             ]
         )
+
         pipelineParams = PipelineParams(
             enable_metrics=True,
             enable_usage_metrics=True,
@@ -372,18 +407,47 @@ class VoiceBotRunner:
             },
         )
 
-        @transport.event_handler("on_client_connected")
-        async def on_client_connected(transport, client):
-            logger.info("Client connected")
+        async def kick_start():
             if agent_config.llm.first_message_mode == "system":
-                # Kick off the conversation
-                role = "system"
-                messages.append({"role": role, "content": "Start the conversation"})
+                # messages.append({"role": "user", "content": "Hello."})
                 await task.queue_frames([LLMRunFrame()])
             elif agent_config.llm.first_message_mode == "static":
                 message = agent_config.llm.first_message or ""
-                messages.append({"role": "assistant", "content": message})
+                message = pystache.render(message, conversation_frame.custom_params)
                 await task.queue_frames([LLMTextFrame(message), TTSSpeakFrame(message)])
+
+        @transport.event_handler("on_client_connected")
+        async def on_client_connected(transport, client):
+            logger.info("Client connected")
+            await kick_start()
+
+        timeout_event = asyncio.Event()
+        timeout_task = None
+        if isinstance(transport, LiveKitTransport):
+            timeout_task = asyncio.create_task(self.wait_for_participant(timeout_event, task))
+
+        @transport.event_handler("on_first_participant_joined")
+        async def on_first_participant_joined(transport, participant_id):
+            logger.info(f"Participant joined {participant_id}")
+
+            if not timeout_event.is_set():
+                timeout_event.set()
+
+            if timeout_task and not timeout_task.done():
+                timeout_task.cancel()
+
+            await kick_start()
+
+        @transport.event_handler("on_data_received")
+        async def on_data_received(transport, data, participant_id):
+            json_data = json.loads(data)
+            message = RTVIMessage(**json_data)
+            await rtvi.handle_message(message)
+
+        @transport.event_handler("on_participant_disconnected")
+        async def on_participant_disconnected(transport, participant_id):
+            logger.info(f"Participant disconnected {participant_id}")
+            await task.cancel()
 
         @transport.event_handler("on_client_disconnected")
         async def on_client_disconnected(transport, client):

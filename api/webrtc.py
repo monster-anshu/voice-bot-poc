@@ -1,19 +1,15 @@
-import uuid
-from datetime import datetime
+import asyncio
+import os
+import subprocess
 
-from fastapi import APIRouter, BackgroundTasks
-from pipecat.runner.types import SmallWebRTCRunnerArguments
-from pipecat.transports.smallwebrtc.request_handler import (
-    SmallWebRTCPatchRequest,
-    SmallWebRTCRequest,
-)
+from fastapi import APIRouter, HTTPException
+from loguru import logger
+from pipecat.runner.livekit import generate_token, generate_token_with_agent
 
+from config import Config
 from core.bot import VoiceBotRunner
-from pipecat_extend.frame.conversation import ConversationInfoFrame, ConversationPermissions
 from services.integration import IntegrationService
 from services.voice_agent import VoiceAgentService
-from state.lifespan import small_webrtc_handler
-from utils.webrtc import generate_turn_credentials
 
 router = APIRouter()
 voice_agent_service = VoiceAgentService()
@@ -21,16 +17,34 @@ integration_service = IntegrationService()
 runner = VoiceBotRunner()
 
 
-@router.get("/webrtc/api/creds")
-async def creds():
-    creds = generate_turn_credentials("test", 600)
-    return creds
+# Dictionary to track bot processes: {pid: (process, room_name)}
+bot_procs: dict[int, tuple[subprocess.Popen, str]] = {}
 
 
-@router.post("/webrtc/api/offer")
+def cleanup():
+    """Cleanup function to terminate all bot processes.
+
+    Called during server shutdown.
+    """
+    for entry in bot_procs.values():
+        proc = entry[0]
+        proc.terminate()
+        proc.wait()
+
+
+async def reap_process(proc: subprocess.Popen, pid: int):
+    loop = asyncio.get_running_loop()
+
+    # wait() in executor so it doesn't block event loop
+    await loop.run_in_executor(None, proc.wait)
+
+    # cleanup
+    bot_procs.pop(pid, None)
+    logger.info(f"Reaped subprocess PID {pid}")
+
+
+@router.get("/webrtc/api/offer")
 async def offer(
-    request: SmallWebRTCRequest,
-    background_tasks: BackgroundTasks,
     voice_agent_id: str | None = None,
 ):
     if not voice_agent_id:
@@ -40,33 +54,50 @@ async def offer(
     if not voice_agent:
         return
 
-    integration = await integration_service.get_credentials(voice_agent)
-    call_id = str(uuid.uuid4())
-    call_time = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-
-    conversation = ConversationInfoFrame(
-        id=call_id,
-        voice_agent=voice_agent,
-        stream_id=f"{call_id}_STREAM",
-        user_id=voice_agent.user_id,
-        custom_params={
-            "call_id": call_id,
-            "call_time": call_time,
-        },
-        permissions=ConversationPermissions(transfer_tool=False),
+    room_name = str(voice_agent.user_id) + "_agent_room"
+    agent_token = generate_token_with_agent(
+        room_name=room_name,
+        participant_name="Agent",
+        api_key=Config.LIVEKIT_API_KEY,
+        api_secret=Config.LIVEKIT_API_SECRET,
     )
 
-    async def callback(connection):
-        args = SmallWebRTCRunnerArguments(webrtc_connection=connection)
-        background_tasks.add_task(runner.run_bot, args, conversation, integration)
+    user_token = generate_token(
+        room_name=room_name,
+        participant_name="User",
+        api_key=Config.LIVEKIT_API_KEY,
+        api_secret=Config.LIVEKIT_API_SECRET,
+    )
+    room_url = Config.LIVEKIT_URL
 
-    return await small_webrtc_handler.handle_web_request(request, callback)
+    bot_file = "main_local_agent"
 
+    try:
+        env = os.environ.copy()
+        env.update(
+            {
+                "LIVEKIT_ROOM_NAME": room_name,
+                "LIVEKIT_URL": room_url,
+                "LIVEKIT_TOKEN": agent_token,
+                "VOICE_AGENT_ID": voice_agent_id,
+            }
+        )
+        proc = subprocess.Popen(
+            [f"python3 -m {bot_file}"],
+            shell=True,
+            bufsize=1,
+            # cwd=os.path.dirname(os.path.abspath(__file__)),
+            env=env,
+        )
+        asyncio.create_task(reap_process(proc, proc.pid))
+        bot_procs[proc.pid] = (proc, room_name)
 
-@router.patch("/webrtc/api/offer")
-async def ice_candidate(request: SmallWebRTCPatchRequest, voice_agent_id: str | None = None):
-    if not voice_agent_id:
-        return {"status": False}
+    except Exception as e:
+        logger.exception("error while starting process", e)
+        raise HTTPException(status_code=500, detail=f"Failed to start subprocess: {e}")
 
-    await small_webrtc_handler.handle_patch_request(request)
-    return {"status": "success"}
+    return {
+        "room": room_name,
+        "token": user_token,
+        "url": Config.LIVEKIT_URL,
+    }

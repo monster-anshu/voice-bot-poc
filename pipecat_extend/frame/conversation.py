@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from enum import Enum
 
 from pipecat.frames.frames import SystemFrame
 
@@ -8,6 +9,11 @@ from db.mongo.voice_agent import VoiceAgent
 @dataclass
 class ConversationPermissions:
     transfer_tool: bool = False
+
+
+class CallType(str, Enum):
+    WEB = "web"
+    PSTN = "pstn"
 
 
 @dataclass
@@ -21,6 +27,7 @@ class ConversationInfoFrame(SystemFrame):
         stream_id: str,
         user_id: int,
         custom_params: dict,
+        call_type: CallType,
         permissions: ConversationPermissions = ConversationPermissions(),
     ):
         self.name = "ConversationInfo"
@@ -31,3 +38,4 @@ class ConversationInfoFrame(SystemFrame):
         self.user_id = user_id
         self.custom_params = custom_params
         self.permissions = permissions
+        self.call_type = call_type

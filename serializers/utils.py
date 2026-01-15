@@ -81,8 +81,14 @@ async def parse_telephony_websocket(websocket: WebSocket):
                 if direction == "inbound"
                 else start_data.get("from", None)
             )
+
             body_data["call_id"] = start_data.get("callSid")
-            body_data["call_id"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+            now = datetime.now()
+            body_data["call_time"] = now.strftime("%H:%M:%S")  # 16:32:10
+            body_data["call_date"] = now.strftime("%b %d %Y")  # Jan 26 2025
+            body_data["call_datetime_iso"] = now.isoformat()  # 2026-01-15T16:32:10.123456
+            body_data["call_datetime"] = now.strftime("%b %d %Y, %H:%M:%S")
+
             call_data = {
                 "stream_id": start_data.get("streamSid"),
                 "call_id": start_data.get("callSid"),

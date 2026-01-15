@@ -81,6 +81,11 @@ class Config:
     LANGFUSE_SECRET_KEY = os.getenv("LANGFUSE_SECRET_KEY", None)
     NEW_RELIC_AGENT_ENABLED = os.getenv("NEW_RELIC_AGENT_ENABLED", None) == "true"
 
+    # Livekit
+    LIVEKIT_API_KEY = os.getenv("LIVEKIT_API_KEY", None)
+    LIVEKIT_API_SECRET = os.getenv("LIVEKIT_API_SECRET", None)
+    LIVEKIT_URL = os.getenv("LIVEKIT_URL", None)
+
 
 if __name__ == "__main__":
     # Debug logging to verify values are loaded

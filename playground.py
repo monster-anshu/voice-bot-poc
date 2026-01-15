@@ -2,14 +2,18 @@ from config import Config
 
 Config()
 
-from pipecat.runner.types import (
-    SmallWebRTCRunnerArguments,
-)
-from pipecat.transports.smallwebrtc.connection import SmallWebRTCConnection
+import uuid
+from datetime import datetime
+
+from pipecat.runner.types import SmallWebRTCRunnerArguments
 
 from core.bot import VoiceBotRunner
 from db.mongo.connection import init_db
-from pipecat_extend.frame.conversation import ConversationInfoFrame, ConversationPermissions
+from pipecat_extend.frame.conversation import (
+    CallType,
+    ConversationInfoFrame,
+    ConversationPermissions,
+)
 from services.integration import IntegrationService
 
 
@@ -19,14 +23,23 @@ async def bot(runner_args: SmallWebRTCRunnerArguments):
     integration_service = IntegrationService()
     voice_agent, integration = await integration_service.get_static_integration()
 
-    webrtc_connection: SmallWebRTCConnection = runner_args.webrtc_connection
+    call_id = str(uuid.uuid4())
+
+    body_data = dict()
+    body_data["call_id"] = call_id
+    now = datetime.now()
+    body_data["call_time"] = now.strftime("%H:%M:%S")
+    body_data["call_date"] = now.strftime("%b %d %Y")
+    body_data["call_datetime_iso"] = now.isoformat()
+    body_data["call_datetime"] = now.strftime("%b %d %Y, %H:%M:%S")
 
     conversation_frame = ConversationInfoFrame(
-        id=webrtc_connection.pc_id,
+        id=call_id,
         voice_agent=voice_agent,
-        stream_id=webrtc_connection.pc_id + "_STREAM",
+        stream_id=call_id + "_STREAM",
         user_id=voice_agent.user_id,
-        custom_params=dict(),
+        custom_params=body_data,
+        call_type=CallType.WEB,
         permissions=ConversationPermissions(transfer_tool=False),
     )
 

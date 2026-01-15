@@ -128,48 +128,10 @@ class StucturedDataExractor:
 
 
 SAMPLE_JSON_SCHEMA = JsonSchemaObject(
-    properties={
-        "name": {"type": "string", "description": "The name of the user"},
-        "intent": {"type": "string", "description": "Primary intent expressed by the user"},
-        "entity": {
-            "type": ["string", "null"],
-            "description": "Key entity mentioned by the user (order id, account id, etc.)",
-        },
-        "confirmation": {"type": ["boolean", "null"], "description": "User confirmation (yes/no)"},
-        "sentiment": {"type": ["string", "null"], "enum": ["positive", "neutral", "negative"]},
-        "summary": {"type": "string"},
-    },
-    required=["summary"],
+    properties={},
+    required=[],
     type="object",
 )
 
 
-SYSTEM_PROMPT = """
-You are an AI system specialized in **extracting structured data from Human ↔ Voice Bot conversation transcripts** using a **provided JSON Schema**.
-Your task is to **populate the JSON Schema with values extracted from the transcript**.
-
----
-
-## **Inputs You Will Receive**
-
-1. **Transcript**
-
-   * A conversation between a **Voice Bot** and a **Human**
-   * May contains speaker labels such as `Bot:`, `User:`
-   * May include interruptions, filler words, or partial sentences
-
-## **Strict Output Rules**
-
-* Output **ONLY valid JSON**
-* No markdown
-* No explanations
-* No comments
-* No confidence scores unless defined in the schema
----
-
-## **Failure Handling**
-
-* If the transcript is unclear or incomplete, return `null` for affected fields
-* Never guess or fabricate values
-* Always prefer correctness over completeness
-"""
+SYSTEM_PROMPT = ""
