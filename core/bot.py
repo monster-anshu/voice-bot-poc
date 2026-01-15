@@ -3,6 +3,7 @@ import base64
 import json
 from contextlib import asynccontextmanager, nullcontext
 
+import aiohttp
 import newrelic
 import pystache
 from loguru import logger
@@ -31,6 +32,7 @@ from pipecat.runner.types import (
 )
 from pipecat.transports.base_transport import TransportParams
 from pipecat.transports.livekit.transport import LiveKitParams, LiveKitTransport
+from pipecat.transports.livekit.utils import LiveKitRESTHelper
 from pipecat.transports.smallwebrtc.transport import SmallWebRTCTransport
 from pipecat.transports.websocket.fastapi import FastAPIWebsocketParams, FastAPIWebsocketTransport
 from pipecat.turns.user_stop import TurnAnalyzerUserTurnStopStrategy
@@ -299,6 +301,19 @@ class VoiceBotRunner:
             logger.info(f"Participant disconnected {participant_id}")
             await task.cancel()
 
+    @asynccontextmanager
+    async def livekit_rest_helper(self):
+        session = aiohttp.ClientSession()
+        try:
+            yield LiveKitRESTHelper(
+                api_key=Config.LIVEKIT_API_KEY,
+                api_secret=Config.LIVEKIT_API_SECRET,
+                api_url=Config.LIVEKIT_URL,
+                aiohttp_session=session,
+            )
+        finally:
+            await session.close()
+
     async def run_bot(
         self,
         runner_args: RunnerArguments,
@@ -382,20 +397,22 @@ class VoiceBotRunner:
             ),
         )
 
-        rtvi = RTVIProcessor()
+        pipeline_array = [
+            transport.input(),
+            stt_service,
+            context_aggregator.user(),
+            llm_service,
+            tts_service,
+            transport.output(),
+            context_aggregator.assistant(),
+        ]
 
-        pipeline = Pipeline(
-            [
-                transport.input(),
-                rtvi,
-                stt_service,
-                context_aggregator.user(),
-                llm_service,
-                tts_service,
-                transport.output(),
-                context_aggregator.assistant(),
-            ]
-        )
+        rtvi = None
+        if isinstance(transport, LiveKitTransport) or isinstance(transport, SmallWebRTCTransport):
+            rtvi = RTVIProcessor()
+            pipeline_array.insert(0, rtvi)
+
+        pipeline = Pipeline(pipeline_array)
 
         pipelineParams = PipelineParams(
             enable_metrics=True,
@@ -406,18 +423,22 @@ class VoiceBotRunner:
             pipelineParams.audio_in_sample_rate = 8000
             pipelineParams.audio_out_sample_rate = 8000
 
+        observers = [
+            UsagesObserver(
+                frame=conversation_frame,
+                llm_context=context,
+                llm_service=llm_service,
+                tools=user_tools,
+            ),
+        ]
+
+        if rtvi:
+            observers.append(RTVIObserver(rtvi))
+
         task = PipelineTask(
             pipeline,
             params=pipelineParams,
-            observers=[
-                RTVIObserver(rtvi),
-                UsagesObserver(
-                    frame=conversation_frame,
-                    llm_context=context,
-                    llm_service=llm_service,
-                    tools=user_tools,
-                ),
-            ],
+            observers=observers,
             conversation_id=conversation_frame.id,
             enable_tracing=True,
             enable_turn_tracking=True,
@@ -454,4 +475,15 @@ class VoiceBotRunner:
 
         await task.queue_frame(conversation_frame)
         await runner.run(task)
+
+        if isinstance(transport, LiveKitTransport):
+            try:
+                room_name = transport._client._room_name
+                async with self.livekit_rest_helper() as rest_helper:
+                    await rest_helper.delete_room_by_name(room_name)
+                    logger.debug("LiveKit room deleted: %s", room_name)
+
+            except Exception as exc:
+                logger.exception("Failed to delete LiveKit room %s: %s", room_name, exc)
+
         return True
