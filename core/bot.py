@@ -58,6 +58,12 @@ class VoiceBotRunner:
         self.setup_tracing()
         self.tracer = trace.get_tracer("pipecat")
         self.strategy = TurnAnalyzerUserTurnStopStrategy(turn_analyzer=LocalSmartTurnAnalyzerV3())
+        self.vad_analyzer = SileroVADAnalyzer(
+            params=VADParams(
+                start_secs=0.2,
+                stop_secs=0.2,
+            )
+        )
 
     def setup_tracing(self):
         if not Config.LANGFUSE_PUBLIC_KEY or not Config.LANGFUSE_SECRET_KEY:
@@ -131,16 +137,11 @@ class VoiceBotRunner:
         voice_agent: VoiceAgent,
     ):
         transport = None
-        audio_in_filter = RNNoiseFilter()
+        # audio_in_filter = RNNoiseFilter()
         audio_in_filter = None
         audio_out_mixer = None
 
-        vad_analyzer = SileroVADAnalyzer(
-            params=VADParams(
-                start_secs=0.2,
-                stop_secs=0.2,
-            )
-        )
+        vad_analyzer = self.vad_analyzer
 
         if voice_agent.background_sound > 0:
             audio_out_mixer = SoundfileMixer(
@@ -264,6 +265,39 @@ class VoiceBotRunner:
         except asyncio.TimeoutError:
             logger.warning("No participant joined in 10s, cancelling bot")
             await task.cancel()  # your cleanup logic
+
+    def setup_livekit(
+        self,
+        transport: LiveKitTransport,
+        task: PipelineTask,
+        rtvi: RTVIProcessor,
+        kick_start: callable,
+    ):
+        timeout_event = asyncio.Event()
+        timeout_task = asyncio.create_task(self.wait_for_participant(timeout_event, task))
+
+        @transport.event_handler("on_first_participant_joined")
+        async def on_first_participant_joined(transport, participant_id):
+            logger.info(f"Participant joined {participant_id}")
+
+            if not timeout_event.is_set():
+                timeout_event.set()
+
+            if not timeout_task.done():
+                timeout_task.cancel()
+
+            await kick_start()
+
+        @transport.event_handler("on_data_received")
+        async def on_data_received(transport, data, participant_id):
+            json_data = json.loads(data)
+            message = RTVIMessage(**json_data)
+            await rtvi.handle_message(message)
+
+        @transport.event_handler("on_participant_disconnected")
+        async def on_participant_disconnected(transport, participant_id):
+            logger.info(f"Participant disconnected {participant_id}")
+            await task.cancel()
 
     async def run_bot(
         self,
@@ -396,7 +430,7 @@ class VoiceBotRunner:
 
         async def kick_start():
             if agent_config.llm.first_message_mode == "system":
-                # messages.append({"role": "user", "content": "Hello."})
+                messages.append({"role": "user", "content": "Hello."})
                 await task.queue_frames([LLMRunFrame()])
             elif agent_config.llm.first_message_mode == "static":
                 message = agent_config.llm.first_message or ""
@@ -408,33 +442,8 @@ class VoiceBotRunner:
             logger.info("Client connected")
             await kick_start()
 
-        timeout_event = asyncio.Event()
-        timeout_task = None
         if isinstance(transport, LiveKitTransport):
-            timeout_task = asyncio.create_task(self.wait_for_participant(timeout_event, task))
-
-        @transport.event_handler("on_first_participant_joined")
-        async def on_first_participant_joined(transport, participant_id):
-            logger.info(f"Participant joined {participant_id}")
-
-            if not timeout_event.is_set():
-                timeout_event.set()
-
-            if timeout_task and not timeout_task.done():
-                timeout_task.cancel()
-
-            await kick_start()
-
-        @transport.event_handler("on_data_received")
-        async def on_data_received(transport, data, participant_id):
-            json_data = json.loads(data)
-            message = RTVIMessage(**json_data)
-            await rtvi.handle_message(message)
-
-        @transport.event_handler("on_participant_disconnected")
-        async def on_participant_disconnected(transport, participant_id):
-            logger.info(f"Participant disconnected {participant_id}")
-            await task.cancel()
+            self.setup_livekit(transport, task, rtvi, kick_start)
 
         @transport.event_handler("on_client_disconnected")
         async def on_client_disconnected(transport, client):

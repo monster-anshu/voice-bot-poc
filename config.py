@@ -69,9 +69,6 @@ class Config:
     if SERVICE_MODE != "websocket":
         RAY_POOL_SIZE = 0
 
-    RAY_ADDRESS = os.getenv("RAY_ADDRESS")
-    RAY_DASHBOARD_PORT = int(os.getenv("RAY_DASHBOARD_PORT", 8265))
-
     # Turn server
     TURN_SERVERS = os.getenv("TURN_SERVERS", "")
     TURN_SERVERS = [s.strip() for s in TURN_SERVERS.split(",") if s.strip()]
