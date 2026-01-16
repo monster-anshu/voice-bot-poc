@@ -66,8 +66,6 @@ class Config:
 
     # Ray Config
     RAY_POOL_SIZE = int(os.getenv("RAY_POOL_SIZE", 0))
-    if SERVICE_MODE != "websocket":
-        RAY_POOL_SIZE = 0
 
     # Turn server
     TURN_SERVERS = os.getenv("TURN_SERVERS", "")

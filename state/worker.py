@@ -98,33 +98,55 @@ class ZmqAsyncWorker:
         async with self._calls_lock:
             self._active_calls += 1
 
-        ctx = zmq.asyncio.Context.instance()
-        socket = ctx.socket(zmq.DEALER)
-        socket.setsockopt(zmq.IDENTITY, stream_id)
-        socket.setsockopt(zmq.SNDHWM, 1000)
-        socket.setsockopt(zmq.RCVHWM, 1000)
-        socket.setsockopt(zmq.LINGER, 0)
-        socket.connect(socket_url)
+        # Check if this is a LiveKit session or WebSocket session
+        runner_args = payload.get("runner_args")
 
-        runner_args = ZeroMqRunnerArguments(socket=socket)
+        # Determine the type of runner arguments
+        from pipecat_extend.transports.types import LiveKitRunnerArguments
+
+        is_livekit = isinstance(runner_args, LiveKitRunnerArguments)
+
         success_execution = False
+        socket = None
+
         try:
-            success_execution = await self.voice_agent_runner.run_bot(
-                runner_args=runner_args,
-                conversation_frame=payload["conversation_frame"],
-                integration=payload["integration"],
-            )
+            if is_livekit:
+                # LiveKit session - no ZMQ socket needed
+                logger.info(f"Starting LiveKit session {stream_id.decode()}")
+                success_execution = await self.voice_agent_runner.run_bot(
+                    runner_args=runner_args,
+                    conversation_frame=payload["conversation_frame"],
+                    integration=payload["integration"],
+                )
+            else:
+                # WebSocket (PSTN) session - needs ZMQ socket for message forwarding
+                ctx = zmq.asyncio.Context.instance()
+                socket = ctx.socket(zmq.DEALER)
+                socket.setsockopt(zmq.IDENTITY, stream_id)
+                socket.setsockopt(zmq.SNDHWM, 1000)
+                socket.setsockopt(zmq.RCVHWM, 1000)
+                socket.setsockopt(zmq.LINGER, 0)
+                socket.connect(socket_url)
+
+                runner_args = ZeroMqRunnerArguments(socket=socket)
+                success_execution = await self.voice_agent_runner.run_bot(
+                    runner_args=runner_args,
+                    conversation_frame=payload["conversation_frame"],
+                    integration=payload["integration"],
+                )
         except asyncio.CancelledError:
             logger.info(f"Bot task {stream_id.decode()} cancelled")
         except Exception:
             logger.exception("Bot Runner failed")
         finally:
-            if not success_execution:
-                try:
-                    await socket.send_multipart([b"", b"__END__"])
-                except Exception:
-                    pass  # Socket may already be closed
-            socket.close(0)
+            # Cleanup ZMQ socket if it was created
+            if socket:
+                if not success_execution:
+                    try:
+                        await socket.send_multipart([b"", b"__END__"])
+                    except Exception:
+                        pass  # Socket may already be closed
+                socket.close(0)
 
             # Track call completion
             async with self._calls_lock:

@@ -2,7 +2,7 @@
 # Project Configuration
 # ============================
 
-APP_NAME := fastapi-pipecat-ray
+APP_NAME := voice-bot-poc
 PYTHON := python3.12
 VENV := .venv
 SERVER := main.py
