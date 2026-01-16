@@ -84,6 +84,8 @@ async def websocket_endpoint(
                 payload = await queue.get()
                 if payload == b"__END__":
                     break
+                if websocket.state != WebSocketState.CONNECTED:
+                    break
                 await websocket.send_bytes(payload)
 
         tasks = [
