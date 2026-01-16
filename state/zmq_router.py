@@ -18,7 +18,7 @@ async def zmq_router_loop():
             logger.warning("Queue full, dropping payload")
 
 
-def cleanup_stream(stream_id: bytes):
+async def cleanup_stream(stream_id: bytes):
     queue = runtime.stream_queues.pop(stream_id, None)
     if not queue:
         return
@@ -26,4 +26,9 @@ def cleanup_stream(stream_id: bytes):
     try:
         queue.put_nowait(b"__END__")
     except asyncio.QueueFull:
+        pass
+
+    try:
+        await queue.task_done()
+    except:
         pass

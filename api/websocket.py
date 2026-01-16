@@ -80,12 +80,14 @@ async def websocket_endpoint(
                 await runtime.socket.send_multipart([stream_id, b"", chunk.encode()])
 
         async def worker_to_websocket():
-            while True:
-                payload = await queue.get()
-                if payload == b"__END__":
-                    break
-                if websocket.state == WebSocketState.CONNECTED:
+            try:
+                while websocket.client_state == WebSocketState.CONNECTED:
+                    payload = await queue.get()
+                    if not payload or payload == b"__END__":
+                        break
                     await websocket.send_bytes(payload)
+            except Exception as e:
+                logger.exception("unable to send message to websocket", e)
 
         tasks = [
             asyncio.create_task(websocket_to_worker()),
@@ -114,4 +116,4 @@ async def websocket_endpoint(
         await runtime.socket.send_multipart([stream_id, b"", b"__END__"])
 
     finally:
-        cleanup_stream(stream_id)
+        await cleanup_stream(stream_id)
