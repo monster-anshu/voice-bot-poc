@@ -27,7 +27,7 @@ pipeline {
         stage('Build Web Docker Image Locally') {
             steps { container(name: 'ci') {
             sh 'ls /workspace'    
-            sh  "/kaniko/executor --dockerfile `pwd`/server/Dockerfile --context `pwd`/server/  --cache=true  --cache-dir=/workspace/cache --cache-repo ${IMAGE_REGISTRY} --destination ${IMAGE_REGISTRY}:${env.GIT_COMMIT[0..6]}"
+            sh  "/kaniko/executor --dockerfile `pwd`/Dockerfile --context `pwd` --cache=true --cache-dir=/workspace/cache --cache-repo ${IMAGE_REGISTRY} --destination ${IMAGE_REGISTRY}:${env.GIT_COMMIT[0..6]}"
             
               }
             }
