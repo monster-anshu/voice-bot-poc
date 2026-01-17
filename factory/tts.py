@@ -35,6 +35,13 @@ def create_tts_service(config: VoiceAgent.TTSConfig, integration: DefaultIntegra
             voice=config.voice_id,
         )
 
+    if config.provider == "elevenlabs":
+        tts_service = ElevenLabsTTSService(
+            api_key=integration.api_key,
+            model=config.model,
+            voice=config.voice_id,
+        )
+
     if config.provider == "murf":
         tts_service = MurfTTSService(
             api_key=integration.api_key,
