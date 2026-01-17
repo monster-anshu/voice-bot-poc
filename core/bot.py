@@ -139,8 +139,8 @@ class VoiceBotRunner:
         voice_agent: VoiceAgent,
     ):
         transport = None
-        # audio_in_filter = RNNoiseFilter()
-        audio_in_filter = None
+        audio_in_filter = RNNoiseFilter()
+        # audio_in_filter = None
         audio_out_mixer = None
 
         vad_analyzer = self.vad_analyzer
@@ -198,8 +198,6 @@ class VoiceBotRunner:
                         vad_analyzer=vad_analyzer,
                         audio_out_mixer=audio_out_mixer,
                         audio_in_filter=audio_in_filter,
-                        audio_in_sample_rate=8000,
-                        audio_out_sample_rate=8000,
                     ),
                 )
             case LiveKitRunnerArguments():
@@ -418,10 +416,6 @@ class VoiceBotRunner:
             enable_metrics=True,
             enable_usage_metrics=True,
         )
-
-        if isinstance(transport, ZeroMqTransport):
-            pipelineParams.audio_in_sample_rate = 8000
-            pipelineParams.audio_out_sample_rate = 8000
 
         observers = [
             UsagesObserver(
