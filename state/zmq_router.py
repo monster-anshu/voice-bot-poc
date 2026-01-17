@@ -23,12 +23,9 @@ async def cleanup_stream(stream_id: bytes):
     if not queue:
         return
 
-    try:
-        queue.put_nowait(b"__END__")
-    except asyncio.QueueFull:
-        pass
-
-    try:
-        await queue.task_done()
-    except:
-        pass
+    while not queue.empty():
+        try:
+            queue.get_nowait()
+            queue.task_done()
+        except asyncio.QueueEmpty:
+            break
