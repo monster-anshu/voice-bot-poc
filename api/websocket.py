@@ -59,11 +59,6 @@ async def websocket_endpoint(
 
         integration = await integration_service.get_credentials(voice_agent)
 
-        if False:
-            runner_args = WebSocketRunnerArguments(websocket=websocket)
-            await runner.run_bot(runner_args, conversation, integration)
-            return
-
         worker = runtime.zmq_master.has_free()
 
         if not worker:
